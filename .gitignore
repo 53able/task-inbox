@@ -6,3 +6,4 @@ dist
 out
 scenarios
 .env*.local
+playbooks/*.local.md

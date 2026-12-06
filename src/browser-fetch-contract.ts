@@ -108,7 +108,7 @@ export type BrowserErrorCode = "browser_unavailable" | "browser_timeout" | "brow
 export type AgentRunErrorCode = "no_report" | "too_many_steps" | "timeout" | "model_failed";
 
 /** 取得の失敗としてサーバー(server/browser-agent/api.ts)が返すエラー名 */
-export type FetchFailureCode = BrowserErrorCode | AgentRunErrorCode | "model_unavailable" | "internal_error";
+export type FetchFailureCode = BrowserErrorCode | AgentRunErrorCode | "model_unavailable" | "playbook_unreadable" | "internal_error";
 
 /**
  * 画面が受け取りうるエラー名。

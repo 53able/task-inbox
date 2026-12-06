@@ -4,7 +4,7 @@ import type { FetchDiagnostic, FetchErrorCode, FetchFailureCode, FetchResponse, 
 import { type ApiRequest, type ApiResponse, guard, json } from "../http/local-guard.ts";
 import { BrowserError } from "./browser.ts";
 import { copySiteDiagnostic, emptyAiDiagnostic } from "./diagnostics.ts";
-import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { AgentRunError, type FetchResult, ModelUnavailableError, PlaybookUnreadableError } from "./errors.ts";
 import { isModelName } from "./models.ts";
 import { createNotificationLogger, reportNotificationLogFailure, type NotificationLogger } from "./logger.ts";
 import { SITES, type Site, parseSiteList } from "./sites.ts";
@@ -36,6 +36,7 @@ export interface BrowserApiDeps {
 const STATUS: Record<FetchFailureCode, number> = {
   browser_unavailable: 503,
   model_unavailable: 503,
+  playbook_unreadable: 500,
   browser_timeout: 504,
   browser_aborted: 504,
   timeout: 504,
@@ -52,6 +53,7 @@ function errorName(err: unknown): FetchFailureCode {
     if (typeof code === "string" && Object.hasOwn(STATUS, code)) return code;
   }
   if (err instanceof ModelUnavailableError) return "model_unavailable";
+  if (err instanceof PlaybookUnreadableError) return "playbook_unreadable";
   return "internal_error";
 }
 

@@ -154,6 +154,7 @@ describe("依存ルール", () => {
   const SERVER_EDGES = new Set([
     "../server/browser-agent/ego-browser.ts",
     "../server/browser-agent/logger.ts",
+    "../server/browser-agent/playbook-file.ts",
     "../server/browser-agent/vite-plugin.ts",
     "../server/http/api-middleware.ts",
     "../server/pi-update/pi-cli.ts",

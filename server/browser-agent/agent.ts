@@ -38,6 +38,8 @@ export interface RunOptions {
   /** 道具を呼べる回数の上限(ページを延々とスクロールさせない。既定はサイト数から決める) */
   maxToolCalls?: number;
   observeSite?: ObserveSite;
+  /** 利用者の方針(playbooks/notices.md) */
+  playbook?: string;
 }
 
 function failureCode(err: unknown): FetchFailureCode {
@@ -58,7 +60,7 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
   let calls = 0;
   let blocked = 0;
   const agent = new Agent({
-    initialState: { systemPrompt: systemPrompt(sites), model: o.model, thinkingLevel: "low", tools },
+    initialState: { systemPrompt: systemPrompt(sites, o.playbook), model: o.model, thinkingLevel: "low", tools },
     streamFn: ai.streamFn,
     toolExecution: "sequential",
     beforeToolCall: async ({ toolCall, assistantMessage }) => {

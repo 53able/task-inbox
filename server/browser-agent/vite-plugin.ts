@@ -5,6 +5,7 @@ import type { Plugin } from "vite";
 import { apiPlugin } from "../http/api-middleware.ts";
 import { type AgentModel, runBrowserAgent } from "./agent.ts";
 import { API_PREFIX, createBrowserApi } from "./api.ts";
+import { loadPlaybook } from "./playbook-file.ts";
 import { createEgoBrowser, type Destinations, spawnEgoBrowser } from "./ego-browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
 import { ModelUnavailableError } from "./errors.ts";
@@ -47,9 +48,11 @@ export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {
       // 画面で選んだモデルがあればそれだけを使う(使えなければ別のモデルに替えずに失敗させる)
       const configuredModel = requested ?? opts.model;
       const model = pickModel(models, configuredModel, PREFERRED_MODELS);
+      // 利用者の方針は取得ごとに読む(編集は再起動なしで次の取得から効く)
+      const playbook = await loadPlaybook("notices");
       // サイトごとに別々のエージェント・作業スペースで同時に読む
       return fetchAllSites(sites, (site) => runBrowserAgent({
-        browser: createEgoBrowser(spawnEgoBrowser({ bin: opts.egoBin }), { destinations }), model, configuredModel, streamFn: rt.streamFn, sites: [site], observeSite, referenceAt,
+        browser: createEgoBrowser(spawnEgoBrowser({ bin: opts.egoBin }), { destinations }), model, configuredModel, streamFn: rt.streamFn, sites: [site], observeSite, referenceAt, playbook,
       }));
     },
   });

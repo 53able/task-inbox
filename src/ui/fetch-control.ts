@@ -16,6 +16,7 @@ const MESSAGES: Record<FetchErrorCode, string> = {
   browser_aborted: "読み取りが途中で止まりました(時間切れなど)。もう一度試してください。",
   model_unavailable: "AI を使えません。ターミナルで pi を起動し、/login でサブスクリプションにログインしてください。",
   model_failed: "AI の呼び出しに失敗しました。利用上限やログイン状態を確認してください。",
+  playbook_unreadable: "playbooks/ の方針のファイル(notices・brief の .md・.local.md)を読めません。ファイルの権限や形式を確認してください。",
   timeout: "時間内に読み取りが終わりませんでした。もう一度試してください。",
   no_report: "AI が結果を報告しませんでした。もう一度試してください。",
   too_many_steps: "AI が読み取りを終えられませんでした。もう一度試してください。",
