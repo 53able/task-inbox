@@ -16,6 +16,10 @@
         <select id="model-picker" class="model-picker" aria-label="通知の取得に使う AI モデル" aria-describedby="model-notice"></select>
         <button id="fetch-notices" class="fetch-button" type="button">通知を取得</button>
       </span>
+      <span id="pi-update" class="pi-update" role="group" aria-label="Pi の更新" hidden>
+        <button id="pi-update-self" class="btn-ghost" type="button" title="pi update を実行します">Pi を更新</button>
+        <button id="pi-update-extensions" class="btn-ghost" type="button" title="pi update --extensions を実行します">Pi の拡張を更新</button>
+      </span>
       <button id="reset" class="btn-ghost" type="button">初期データに戻す</button>
     </header>
     <div class="fetch-feedback">
@@ -25,6 +29,11 @@
       <details id="fetch-diagnostics" class="fetch-diagnostics" hidden>
         <summary>取得の内訳</summary>
         <div id="fetch-diagnostic-body" class="fetch-diagnostic-body" tabindex="0" role="region" aria-label="サイト別の取得結果"></div>
+      </details>
+      <p id="pi-update-status" class="fetch-status" role="status"></p>
+      <details id="pi-update-details" class="fetch-diagnostics" hidden>
+        <summary>pi の出力</summary>
+        <pre id="pi-update-output" class="pi-update-output" tabindex="0" role="region" aria-label="pi の出力"></pre>
       </details>
     </div>
     <main class="layout">

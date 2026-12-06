@@ -111,8 +111,8 @@ describe("依存ルール", () => {
     expect(bad).toEqual([]);
   });
 
-  const SERVER_MAY_IMPORT = new Set(["../src/notifications/notice", "../src/browser-fetch-contract"]);
-  it.each(server)("%s が画面側から読み込むのは通知の型と取得の契約だけ", (path, text) => {
+  const SERVER_MAY_IMPORT = new Set(["../src/notifications/notice", "../src/browser-fetch-contract", "../src/pi-update-contract"]);
+  it.each(server)("%s が画面側から読み込むのは通知の型と API の契約だけ", (path, text) => {
     const bad = specifiersOf(stripComments(text)).filter((spec) => {
       const r = resolve(path, spec);
       return r !== null && r.startsWith("../src/") && !SERVER_MAY_IMPORT.has(r);
@@ -135,6 +135,15 @@ describe("依存ルール", () => {
     expect(stripComments(contract).match(RUNTIME_CODE)?.[0] ?? null).toBeNull();
   });
 
+  // Pi の更新の契約も同じ(型だけ)。通知とは関係がないので、何も読み込まない
+  const piContract = browser.find(([p]) => p === "./pi-update-contract.ts")?.[1] ?? "";
+
+  it("Pi の更新の契約は何も読み込まず、実行時のコードを持たない", () => {
+    expect(piContract).not.toBe("");
+    expect(specifiersOf(stripComments(piContract))).toEqual([]);
+    expect(stripComments(piContract).match(RUNTIME_CODE)?.[0] ?? null).toBeNull();
+  });
+
   it.each(["export const X = 1;", "const x = 1;", "export function f() {}", "export enum E { A }", 'import { a } from "./x";', "export { a };", "export default {};"])(
     "契約の検査は %s を実行時のコードとして拾う(反証)",
     (code) => expect(code).toMatch(RUNTIME_CODE),
@@ -147,6 +156,8 @@ describe("依存ルール", () => {
     "../server/browser-agent/logger.ts",
     "../server/browser-agent/vite-plugin.ts",
     "../server/http/api-middleware.ts",
+    "../server/pi-update/pi-cli.ts",
+    "../server/pi-update/vite-plugin.ts",
   ]);
   it.each(server.filter(([p]) => !SERVER_EDGES.has(p)))("%s は Node・Vite に依存しない", (_path, text) => {
     const bad = specifiersOf(stripComments(text)).filter((spec) => spec.startsWith("node:") || spec === "vite" || spec.startsWith("vite/"));
@@ -154,9 +165,10 @@ describe("依存ルール", () => {
     expect(stripComments(text).match(/\b(process|Buffer|require)\b/)?.[0] ?? null).toBeNull();
   });
 
-  // サーバー内部の部品: 共通部品(http)は通知の取得(browser-agent)を知らない
+  // サーバー内部の部品: 共通部品(http)は通知の取得(browser-agent)と Pi の更新(pi-update)を知らない。
+  // 通知の取得と Pi の更新は別の理由で変わるので、互いを読み込まない(組み立ては vite.config.ts)
   const serverArea = (resolved: string) => resolved.match(/^\.\.\/server\/([^/]+)\//)?.[1] ?? null;
-  const OTHER_AREAS: Record<string, string[]> = { http: ["browser-agent"] };
+  const OTHER_AREAS: Record<string, string[]> = { http: ["browser-agent", "pi-update"], "browser-agent": ["pi-update"], "pi-update": ["browser-agent"] };
 
   it.each(server)("%s はサーバー内で読み込んではいけない部品を読み込まない", (path, text) => {
     const own = serverArea(resolve(path, "./x") ?? "");
@@ -169,6 +181,7 @@ describe("依存ルール", () => {
     const from = "../server/http/api-middleware.ts";
     expect(serverArea(resolve(from, "../browser-agent/api.ts") ?? "")).toBe("browser-agent");
     expect(OTHER_AREAS[serverArea(resolve(from, "./x") ?? "") ?? ""]).toContain("browser-agent");
+    expect(OTHER_AREAS[serverArea(resolve("../server/pi-update/api.ts", "./x") ?? "") ?? ""]).toContain(serverArea(resolve("../server/pi-update/api.ts", "../browser-agent/logger.ts") ?? ""));
   });
 
   // AI に渡す道具は読むことしかできない: ブラウザの口に、クリック・入力・任意の URL・スクリプト実行を足さない
