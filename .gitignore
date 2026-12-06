@@ -6,3 +6,5 @@ dist
 out
 scenarios
 .env*.local
+dist-server
+release

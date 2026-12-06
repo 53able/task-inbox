@@ -33,9 +33,25 @@ pnpm build
   https://…   ← Slack / Linear / Notion / Claude を判定してチップ表示
 ```
 
+## コマンドとして入れる(サーバー内蔵)
+
+GitHub Release に、画面とローカルサーバーをまとめた npm パッケージ（`task-inbox-<版>.tgz`）を添付している。入れると `task-inbox` コマンドで起動でき、リポジトリや pnpm は要らない。Node.js 22.19 以上が必要。
+
+```sh
+gh release download --repo <owner>/<repo> --pattern 'task-inbox-*.tgz'   # 最新版を取得
+npm i -g ./task-inbox-*.tgz
+task-inbox                 # http://localhost:5173/ を開く(Ctrl+C で終了)
+task-inbox --port 5180     # pnpm dev と同時に使うときなど
+```
+
+- 待ち受けるのはこの PC(127.0.0.1 と ::1)だけ。既定のポートは `pnpm dev` と同じ 5173。タスクの保存先(localStorage)は「http://localhost:<ポート>」ごとに分かれるので、ポートを変えると別のタスク一覧になる
+- 設定は `.env.local` ではなく環境変数で渡す（`BROWSER_AGENT_MODEL`・`EGO_BROWSER_BIN`・`PI_BIN`。意味は下の「設定」と同じ）。例: `BROWSER_AGENT_MODEL=anthropic/claude-haiku-5-5 task-inbox`
+- 更新は新しい版の tgz を同じ手順で入れ直し、`task-inbox` を起動し直す（自動更新はしない）。tgz には lockfile が入らないため、Pi の SDK などの依存のさらに先の依存は、入れた時点の版になる。消すときは `npm rm -g task-inbox`
+- リポジトリから試すときは `pnpm build && pnpm start`
+
 ## リリース
 
-main に push すると GitHub Actions（`.github/workflows/release.yml`）がテストとビルドを実行し、成功したら [semantic-release](https://semantic-release.gitbook.io/) が次の版を決めて Git タグ（`v1.2.3`）と GitHub Release（リリースノート付き）を作る。npm には公開しない。プルリクエストではテストとビルドだけを実行する。
+main に push すると GitHub Actions（`.github/workflows/release.yml`）がテストとビルドを実行し、成功したら [semantic-release](https://semantic-release.gitbook.io/) が次の版を決めて Git タグ（`v1.2.3`）と GitHub Release（リリースノート付き）を作る。Release には `npm pack` した tarball を添付する（上の「コマンドとして入れる」）。npm には公開しない。プルリクエストではテストとビルドだけを実行する。
 
 版はコミットメッセージ（Conventional Commits）で決まる。main に入るコミットのメッセージをこの形式にする。squash マージでは、マージ時のコミットメッセージ（GitHub の既定では、コミットが 1 つの PR はそのコミットのメッセージ、2 つ以上なら PR タイトル）が対象になる。PR タイトルに揃えたい場合は、リポジトリ設定の「Default commit message」を「Pull request title」にする。
 
@@ -49,7 +65,7 @@ main に push すると GitHub Actions（`.github/workflows/release.yml`）が�
 注意:
 
 - 前回の版は Git タグから判断する。タグが 1 つもない状態で最初にリリースすると `v1.0.0` になる。`0.x` から始める場合は、先に現在のコミットへ `v0.1.0` のタグを付けて push しておく
-- `package.json` の `version` は更新しない（リポジトリへ書き戻さない）。版の正はタグと GitHub Release
+- `package.json` の `version` は更新しない（リポジトリへ書き戻さない。tarball の中の `package.json` にだけ版を書く）。版の正はタグと GitHub Release
 - main に push できる人はリリースもできる。main はブランチ保護で直接 push を禁止しておく
 
 ## Slack・Google カレンダー・Linear・Notion の通知を取得する
@@ -67,7 +83,7 @@ main に push すると GitHub Actions（`.github/workflows/release.yml`）が�
 
 1. ego lite を起動し、そのブラウザで使うサイトにログインしておく（`ego-browser` コマンドが使えること）。ログインしていないサイトは「ログインが必要」と表示する
 2. ターミナルで `pi` を起動し、`/login` で AI のサブスクリプション（ChatGPT / Claude など）にログインする
-3. `pnpm dev`（または `pnpm build` 後の `pnpm preview`）で起動する（静的ホスティングや `vite build` 後のファイルでは使えない）
+3. `pnpm dev`（または `pnpm build` 後の `pnpm preview`・`pnpm start`、インストールした `task-inbox` コマンド）で起動する（静的ホスティングや `vite build` 後のファイルだけでは使えない）
 4. 「通知を取得」の左のチップで、取得するサイトを選ぶ（初めは全部。押すとその場で保存され、このブラウザでは次に開いたときも残る）。使わないサイトやログインしていないサイトは外しておく
 5. チップの右の選択欄で、使う AI モデルを選ぶ（初めは「自動」）。Pi でログイン済みのモデルだけが並ぶ。選ぶとその場で保存され、次の取得から使う（取得中に変えても、実行中の取得は変わらない）。保存したモデルが使えなくなったときは別のモデルに切り替えず、「通知を取得」を押せなくして理由を出す
 

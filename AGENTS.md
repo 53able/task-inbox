@@ -8,7 +8,8 @@ AI エージェント(Claude Code・Codex・Cursor など)向けの作業ガイ�
 pnpm install
 pnpm test     # vitest。DOM を使うテストはファイル先頭の `// @vitest-environment happy-dom`
 pnpm build    # src と server/設定ファイルの型チェック(tsconfig.json・tsconfig.node.json)→ vite build
-pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi の更新(/api/pi/*)は dev か preview でだけ動く
+pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi の更新(/api/pi/*)は dev・preview・start でだけ動く
+pnpm start    # pnpm build の後。配布する CLI(dist-server/cli.js)で画面と API を配信する
 ```
 
 - 完了と言う前に `pnpm test` と `pnpm build` の両方を通す。CI(`.github/workflows/release.yml`)も同じ2つを実行する
@@ -18,8 +19,9 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi �
 
 - `src/tasks.ts`・`src/notifications/` は内側。DOM・通信・保存・外部パッケージに依存しない(`src/architecture.test.ts` が検査する)。外側に求める口は `src/notifications/ports.ts` に置く
 - `src/browser-fetch-contract.ts`(通知の取得)・`src/pi-update-contract.ts`(Pi の更新)は画面とローカルサーバーの API 契約。型だけを置き、実行時のコードを持たない
-- `server/browser-agent/`(通知の取得)と `server/pi-update/`(Pi の更新)は互いを読み込まない。両方を組み立てるのは `vite.config.ts` だけ。子プロセスに触れるのは `server/pi-update/pi-cli.ts` だけで、状態と決まりは `server/pi-update/api.ts` に置く
-- `server/browser-agent/vite-plugin.ts` は組み立てだけを担う(Pi・ego lite の具体実装を選んで渡す)。決まりは、Pi なしでテストできるモジュールに置く(モデルの選び方・形式の検査・一覧の作り方は `server/browser-agent/models.ts`)
+- `server/browser-agent/`(通知の取得)と `server/pi-update/`(Pi の更新)は互いを読み込まない。両方を組み立てるのは `vite.config.ts`(開発・preview)と `server/cli.ts`(配布する CLI)だけ。子プロセスに触れるのは `server/pi-update/pi-cli.ts` だけで、状態と決まりは `server/pi-update/api.ts` に置く
+- 各 API の組み立て(Pi・ego lite・pi コマンドの具体実装を選んで渡す)は `server/*/assemble.ts` に置き、HTTP サーバーの種類に依存させない。`vite-plugin.ts` はそれを Vite に足すだけ、CLI は `server/http/app-server.ts`(node:http + sirv)に渡すだけ。決まりは、Pi なしでテストできるモジュールに置く(モデルの選び方・形式の検査・一覧の作り方は `server/browser-agent/models.ts`)
+- 配布物: `pnpm build` が `dist/`(画面)と `dist-server/cli.js`(`vite.cli.config.ts` の SSR ビルド)を作り、`npm pack` でこの2つだけを tarball に入れる。CLI が実行時に読む外部パッケージは `dependencies` に置く(devDependencies に置くと、入れた先で読めない)。画面にだけ要るもの(CodeMirror など)は dist にまとまるので devDependencies に置く
 - サイトごとの URL・ボタン・読み始めの行は `server/browser-agent/sites.ts` の表だけで決める
 
 ## 守ること
