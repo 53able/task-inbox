@@ -16,11 +16,11 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi �
 
 ## 構成と依存の向き
 
-- `src/tasks.ts`・`src/notifications/` は内側。DOM・通信・保存・外部パッケージに依存しない(`src/architecture.test.ts` が検査する)。外側に求める口は `src/notifications/ports.ts` に置く
+- `src/tasks.ts`・`src/briefs.ts`(下調べのユースケース)・`src/notifications/` は内側。DOM・通信・保存・外部パッケージに依存しない(`src/architecture.test.ts` が検査する)。外側に求める口は `src/notifications/ports.ts`(下調べは `src/briefs.ts` の `BriefDeps`)に置く
 - `src/browser-fetch-contract.ts`(通知の取得)・`src/pi-update-contract.ts`(Pi の更新)は画面とローカルサーバーの API 契約。型だけを置き、実行時のコードを持たない
 - `server/browser-agent/`(通知の取得)と `server/pi-update/`(Pi の更新)は互いを読み込まない。両方を組み立てるのは `vite.config.ts` だけ。子プロセスに触れるのは `server/pi-update/pi-cli.ts` だけで、状態と決まりは `server/pi-update/api.ts` に置く
 - `server/browser-agent/vite-plugin.ts` は組み立てだけを担う(Pi・ego lite の具体実装を選んで渡す)。決まりは、Pi なしでテストできるモジュールに置く(モデルの選び方・形式の検査・一覧の作り方は `server/browser-agent/models.ts`)
-- サイトごとの URL・ボタン・読み始めの行は `server/browser-agent/sites.ts` の表だけで決める
+- サイトごとの URL・ボタン・読み始めの行は `server/browser-agent/sites.ts` の表だけで決める。サイトを足すときは `docs/add-site-gamebook.md` の手順に沿う
 
 ## 守ること
 
@@ -29,11 +29,17 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi �
 - ログ(pino、`server/browser-agent/api.ts` の `logFetch`)に出すのは、実行 ID・件数・時間・決まった成否とエラーコードだけ。モデル名・ページの本文・通知の内容・ヘッダー・任意の診断属性は出さない。`api.test.ts` のプライバシーのテストが検査する
 - 診断の履歴は `diagnostics.ts` の `copySiteDiagnostic` の許可リストを通す。モデル名は Pi に同梱された公開モデル(`copyAiModel`)だけを残す
 - 新しい項目を足すときは、許可リスト・ログ・テストを一緒に直す
+- 下調べのログ(`api.ts` の `logBrief`)も同じ。タスクのリンク・ページの本文・ノートは出さない(`brief.test.ts` が検査する)
 - Pi の更新のログ(`server/pi-update/api.ts` の `PiUpdateLogEntry`)も同じ。pi の出力(パッケージ名・ローカルのパスを含みうる)は画面への応答にだけ載せ、ログには出さない
 
 ### AI に渡す道具とローカル API
 
 - AI ができるのは、決まったページを開く・読む・スクロール・報告だけ。クリック・文字入力・任意の URL・ページ内のスクリプト実行は渡さない。ページの内容は信用できないデータとして扱う(`tools.ts` の `describeView`)
+- 下調べ(`server/browser-agent/brief.ts`)では、AI に道具を渡さない。タスクのリンクを開いて読むのはコード(`Browser.openLink`)で、開けるのは `sites.ts` の `isAllowedUrl` を通るそのサイトの https の URL だけ。AI は読んだ本文から要点を書くだけ(`architecture.test.ts` が検査する)
+- 下調べの依頼(タスクの `依頼:` 行)はクエリで送る(本文付きの要求は受け付けないため)。300 文字を超えたら切らずに断る。依頼もログに出さない。依頼は AI への指示文で、ページの囲い(`describeView`)の外・前に置く
+- 利用者の方針(`playbooks/*.md`)は好みだけを変える。安全の決まり(「守ること」)はコードの指示文に残し、方針より後ろに置く(`playbook.test.ts` が検査する)。方針のファイルを読むのは `playbook-file.ts` だけで、読むファイル名は `playbook.ts` の表だけで決める
+- 通知の AI の提案(`suggestion`・`priority`)は表示とタスク化の優先度の初期値にだけ使う。通知を隠す・並べ替える・自動でタスクにすることには使わない(提案が外れたときに取りこぼさない)
+- AI が文書に書けるのは `AI:` 行の追記だけ。書くのは画面のエディタ(`editor.ts` の `appendAiNote`)で、サーバーは文書に触れない。人が書いた行を AI に書き換えさせない
 - `/api/*` はすべて `server/http/local-guard.ts` の `guard` を通す(ループバック・localhost の Host・同一オリジン・`X-Task-Notify` ヘッダー)。本文付きの要求は受け付けない
 - `ego-browser.ts` のスクリプトに埋める値は、コードが決めたものか `JSON.stringify` したものだけにする
 - `pi` コマンドに渡す引数は `server/pi-update/pi-cli.ts` の表だけで決める。画面から届いた文字を引数に入れない(受け付けるのは `target=self|extensions` だけ)
