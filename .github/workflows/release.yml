@@ -43,6 +43,8 @@ jobs:
       # 版を固定する（書き込み権限付きのトークンを渡すため、毎回最新を取り直さない）。
       # typescript@6 は release.config.ts の読み込み用（TypeScript 7 には transpileModule がない）。
       # semantic-release の版は package.json の devDependencies（型用）と揃える。
-      - run: npx --yes -p semantic-release@25.0.9 -p conventional-changelog-conventionalcommits@10.4.1 -p typescript@6.0.3 semantic-release
+      # conventionalcommits は 9 系に固定する。10 系は conventional-changelog-writer@9 以上が必要だが、
+      # semantic-release@25.0.9 の release-notes-generator は writer@8 を使うため、リリースノート生成で失敗する。
+      - run: npx --yes -p semantic-release@25.0.9 -p conventional-changelog-conventionalcommits@9.3.1 -p typescript@6.0.3 semantic-release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
