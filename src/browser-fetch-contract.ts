@@ -20,6 +20,37 @@ export type NoticeExclusion =
   | "invalid_site" | "site_not_read" | "empty_title" | "duplicate" | "limit"
   | "calendar_time_unverified" | "calendar_outside_window";
 
+export interface AiModelDiagnostic {
+  provider: string;
+  id: string;
+}
+
+export type AiAuthenticationResult = "request_accepted" | "rejected" | "unknown";
+
+export interface AiCallDiagnostic {
+  requestedModel: AiModelDiagnostic | null;
+  /** 接続先を Pi のコールバックから確認できた場合。 */
+  targetModel: AiModelDiagnostic | null;
+  /** プロバイダーの応答に含まれたモデルID。別名を含む。 */
+  reportedModel: string | null;
+  confirmedRevision: string | null;
+  /** 観測できたHTTP応答数。Pi 内の全試行数を示す値ではない。 */
+  responseCount: number;
+  /** 最後に確認できた応答。認証結果は証拠を解釈できる接続先に限る。 */
+  lastResponse: { status: number; at: number; authentication: AiAuthenticationResult } | null;
+  outcome: "completed" | "failed" | "aborted" | "unknown";
+  durationMs: number;
+}
+
+export interface AiFetchDiagnostic {
+  useCase: "notification_fetch";
+  configuration: { mode: "auto" } | { mode: "explicit"; model: AiModelDiagnostic | null };
+  callCount: number;
+  confirmedRevisionCount: number;
+  /** 直近の呼び出し。集計値にはそれ以前の呼び出しも含む。 */
+  calls: AiCallDiagnostic[];
+}
+
 export interface SiteFetchDiagnostic {
   coverage: "not_read" | "unknown" | "read" | "empty";
   outcome: "completed" | "failed" | "not_started";
@@ -31,7 +62,9 @@ export interface SiteFetchDiagnostic {
   reportedCount: number | null;
   acceptedCount: number;
   excludedCounts: Partial<Record<NoticeExclusion, number>>;
-  model?: { provider: string; id: string };
+  /** 選択したモデル。旧診断との互換性のためここに残す。 */
+  model?: AiModelDiagnostic;
+  ai?: AiFetchDiagnostic;
   promptVersion?: number;
 }
 

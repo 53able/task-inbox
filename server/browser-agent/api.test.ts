@@ -93,6 +93,31 @@ describe("通知の取得 API", () => {
     warn.mockRestore();
   });
 
+  it.each([
+    ["custom/private-notice-marker", null],
+    ["google/gemini-2.5-flash", { provider: "google", id: "gemini-2.5-flash" }],
+  ])("選択に失敗した場合も公開モデルの設定値だけを保持して呼び出しを0件にする (%s)", async (configuredModel, model) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const api = createBrowserApi({
+        configuredModel,
+        fetchNotices: async () => { throw new ModelUnavailableError("未選択の候補 other-provider/private"); },
+      });
+      const response = await api(req("POST", "/fetch", {}, { sites: "slack" }));
+      const result = (await api(diag(getRunId(response)))).body as FetchDiagnostic;
+      expect(response.status).toBe(503);
+      expect(result.sites.slack).toMatchObject({
+        failure: "model_unavailable", outcome: "not_started",
+        ai: { configuration: { mode: "explicit", model }, callCount: 0, calls: [] },
+      });
+      expect(result.sites.slack?.model).toBeUndefined();
+      expect(JSON.stringify([result, warn.mock.calls])).not.toContain("private-notice-marker");
+      expect(JSON.stringify([result, warn.mock.calls])).not.toContain("other-provider");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("全サイト失敗でも、各サイトの診断を許可した属性だけ残す", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const marker = "https://secret.example/hidden-body";
@@ -105,7 +130,7 @@ describe("通知の取得 API", () => {
       reportedCount: null,
       acceptedCount: 0,
       excludedCounts: {},
-      model: { provider: "example", id: "test-model" },
+      model: { provider: "openai-codex", id: "gpt-6-luna" },
       promptVersion: 2,
     };
     const fetchNotices: BrowserApiDeps["fetchNotices"] = async (_sites, observe) => {

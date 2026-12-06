@@ -4,9 +4,10 @@
 import { Agent, type StreamFn } from "@earendil-works/pi-agent-core";
 import type { FetchFailureCode, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import type { ObserveSite } from "./api.ts";
+import { observeAiCalls } from "./ai-observation.ts";
 import { type Browser, BrowserError } from "./browser.ts";
 import { CALENDAR_WINDOW_MS } from "./calendar-window.ts";
-import { DIAGNOSTIC_TOOLS } from "./diagnostics.ts";
+import { copyAiModel, DIAGNOSTIC_TOOLS } from "./diagnostics.ts";
 import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
 import { SITE, SITES, type Site } from "./sites.ts";
 import { createBrowserTools, PROMPT_VERSION, systemPrompt } from "./tools.ts";
@@ -36,6 +37,7 @@ function localTime(t: number): string {
 export interface RunOptions {
   browser: Browser;
   model: AgentModel;
+  configuredModel?: string;
   streamFn: StreamFn;
   now?: () => number;
   /** 並列サイト間で共有する取得開始時刻。 */
@@ -63,11 +65,12 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
   const { tools, collected } = createBrowserTools(o.browser, sites);
   const toolCalls: SiteFetchDiagnostic["toolCalls"] = {};
   const exclusions = new Map<Site, SiteFetchDiagnostic["excludedCounts"]>();
+  const ai = observeAiCalls(o.streamFn, now, o.configuredModel);
   let calls = 0;
   let blocked = 0;
   const agent = new Agent({
     initialState: { systemPrompt: systemPrompt(sites), model: o.model, thinkingLevel: "low", tools },
-    streamFn: o.streamFn,
+    streamFn: ai.streamFn,
     toolExecution: "sequential",
     beforeToolCall: async ({ toolCall, assistantMessage }) => {
       calls++;
@@ -143,7 +146,8 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
         reportedCount: collected.reported?.filter((item) => item.site === site).length ?? null,
         acceptedCount: notices.filter((notice) => notice.source === site).length,
         excludedCounts: exclusions.get(site) ?? {},
-        model: { provider: o.model.provider, id: o.model.id },
+        model: copyAiModel(o.model) ?? undefined,
+        ai: ai.diagnostic,
         promptVersion: PROMPT_VERSION,
       });
     }

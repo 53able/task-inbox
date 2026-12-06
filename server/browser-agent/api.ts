@@ -3,7 +3,7 @@
 import type { FetchDiagnostic, FetchErrorCode, FetchFailureCode, FetchResponse, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import { type ApiRequest, type ApiResponse, guard, json } from "../http/local-guard.ts";
 import { BrowserError } from "./browser.ts";
-import { copySiteDiagnostic } from "./diagnostics.ts";
+import { copySiteDiagnostic, emptyAiDiagnostic } from "./diagnostics.ts";
 import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
 import { SITES, type Site, parseSiteList } from "./sites.ts";
 
@@ -19,6 +19,7 @@ interface RunningFetch {
 }
 
 export interface BrowserApiDeps {
+  configuredModel?: string;
   /** 1回分の読み取り(ブラウザとモデルの用意を含む)。sites は読むサイト(1つ以上) */
   fetchNotices: (sites: readonly Site[], observeSite: ObserveSite) => Promise<FetchResult>;
 }
@@ -74,6 +75,7 @@ export function createBrowserApi(deps: BrowserApiDeps) {
         reportedCount: null,
         acceptedCount: result?.notices.filter((notice) => notice.source === site).length ?? 0,
         excludedCounts: {},
+        ...(status === undefined && error === "model_unavailable" ? { ai: emptyAiDiagnostic(deps.configuredModel) } : {}),
       };
     }
     const count = requestCount();
