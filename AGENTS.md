@@ -18,7 +18,7 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)は dev �
 
 - `src/tasks.ts`・`src/notifications/` は内側。DOM・通信・保存・外部パッケージに依存しない(`src/architecture.test.ts` が検査する)。外側に求める口は `src/notifications/ports.ts` に置く
 - `src/browser-fetch-contract.ts` は画面とローカルサーバーの API 契約。型だけを置き、実行時のコードを持たない
-- `server/browser-agent/vite-plugin.ts` は組み立てだけを担う(Pi・ego lite の具体実装を選んで渡す)。決まり(モデルの選び方など)は、Pi なしでテストできるモジュールに置く
+- `server/browser-agent/vite-plugin.ts` は組み立てだけを担う(Pi・ego lite の具体実装を選んで渡す)。決まりは、Pi なしでテストできるモジュールに置く(モデルの選び方・形式の検査・一覧の作り方は `server/browser-agent/models.ts`)
 - サイトごとの URL・ボタン・読み始めの行は `server/browser-agent/sites.ts` の表だけで決める
 
 ## 守ること
@@ -37,7 +37,7 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)は dev �
 
 ### 画面
 
-- 設定の切り替えはモードレスにする。選んだ時点で保存し、確認・保存ボタンを置かない(`src/ui/site-picker.ts`)
+- 設定の切り替えはモードレスにする。選んだ時点で保存し、確認・保存ボタンを置かない(`src/ui/site-picker.ts`・`src/ui/model-picker.ts`)
 - 保存した設定が使えなくなっても、黙って別の値に切り替えない。理由を出し、操作を止める
 - localStorage は `src/storage.ts` の `createSafeStorage` で包む(読めない・書けない環境でも例外を投げない)
 
