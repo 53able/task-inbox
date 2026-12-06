@@ -1,0 +1,8 @@
+node_modules
+dist
+.omc
+.omx
+.omx-*
+out
+scenarios
+.env*.local
