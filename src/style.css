@@ -783,6 +783,23 @@ button {
 .site-chip-linear { --src: var(--linear); }
 .site-chip-notion { --src: var(--notion); }
 .site-chip-calendar { --src: var(--accent); }
+.model-picker {
+  min-block-size: 32px;
+  max-inline-size: 16rem;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.model-picker:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 @media (max-width: 900px) {
   .fetch-control {
     margin-inline-start: 0;

@@ -1,7 +1,7 @@
 // 通知元: ローカルサーバーが ego lite のブラウザを AI に読ませて取った Slack・Google カレンダー・Linear・Notion の通知。
 // 自動では取りに行かず、fetchNow()(「通知を取得」ボタン)のときだけ取得する。
 
-import type { FetchDiagnostic, FetchResponse, FetchResult } from "../browser-fetch-contract";
+import type { FetchDiagnostic, FetchResponse, FetchResult, ModelListResponse } from "../browser-fetch-contract";
 import { NOTICE_SOURCES, type Notice, type NoticeSource } from "../notifications/notice";
 import type { NotificationSource } from "../notifications/ports";
 import { type Fetch, createLocalApiCaller } from "./local-api";
@@ -14,15 +14,17 @@ export type BrowserFetchResult = FetchResult & Partial<Pick<FetchResponse, "runI
 };
 
 export interface BrowserNoticesApi {
-  /** sites のサイトだけを読む(1つ以上) */
-  fetch(sites: readonly NoticeSource[]): Promise<BrowserFetchResult>;
+  /** sites のサイトだけを読む(1つ以上)。model(「provider/id」)を省くとサーバーの既定のモデルを使う */
+  fetch(sites: readonly NoticeSource[], model?: string): Promise<BrowserFetchResult>;
 }
 
 export function createBrowserNoticesApi(fetchImpl?: Fetch) {
   const call = createLocalApiCaller("/api/browser", fetchImpl);
   // 本文は使わない(サーバーは本文付きの要求を断る)ので、選んだサイトはクエリで渡す
   return {
-    fetch: (sites: readonly NoticeSource[]) => call<FetchResponse>("POST", `/fetch?sites=${encodeURIComponent(sites.join(","))}`),
+    fetch: (sites: readonly NoticeSource[], model?: string) =>
+      call<FetchResponse>("POST", `/fetch?sites=${encodeURIComponent(sites.join(","))}${model ? `&model=${encodeURIComponent(model)}` : ""}`),
+    models: () => call<ModelListResponse>("GET", "/models"),
     diagnose: (runId: string) => call<FetchDiagnostic>("GET", `/diagnostics?runId=${encodeURIComponent(runId)}`),
   };
 }
@@ -39,8 +41,8 @@ const isNotice = (n: unknown): n is Notice => {
 };
 
 export interface BrowserNotificationSource extends NotificationSource {
-  /** sites のサイトを1回取得し、届いた通知を購読者に渡す。結果(サイトごとの状態)も返す */
-  fetchNow(sites: readonly NoticeSource[]): Promise<BrowserFetchResult>;
+  /** sites のサイトを1回取得し、届いた通知を購読者に渡す。結果(サイトごとの状態)も返す。model は使うモデル(省くとサーバーの既定) */
+  fetchNow(sites: readonly NoticeSource[], model?: string): Promise<BrowserFetchResult>;
   /** 取得中の結果を捨てる(一覧を初期データに戻したとき、後から届いた分で戻した状態を崩さない) */
   discardPending(): void;
 }
@@ -55,9 +57,9 @@ export function createBrowserNotificationSource(api: BrowserNoticesApi, isListed
       listeners.add(onNotice);
       return () => listeners.delete(onNotice);
     },
-    async fetchNow(sites) {
+    async fetchNow(sites, model) {
       const started = generation;
-      const result = await api.fetch(sites);
+      const result = await api.fetch(sites, model);
       const { runId, sites: status } = result;
       if (started !== generation) return { runId, notices: [], sites: status, discarded: true };
       const notices = Array.isArray(result.notices) ? result.notices.filter(isNotice) : [];

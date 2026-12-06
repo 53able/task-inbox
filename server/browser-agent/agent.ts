@@ -8,24 +8,13 @@ import { observeAiCalls } from "./ai-observation.ts";
 import { type Browser, BrowserError } from "./browser.ts";
 import { CALENDAR_WINDOW_MS } from "./calendar-window.ts";
 import { copyAiModel, DIAGNOSTIC_TOOLS } from "./diagnostics.ts";
-import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { AgentRunError, type FetchResult } from "./errors.ts";
 import { SITE, SITES, type Site } from "./sites.ts";
 import { createBrowserTools, PROMPT_VERSION, systemPrompt } from "./tools.ts";
 import { reportedToNotices } from "./to-notice.ts";
 
 /** エージェントに渡すモデル(Pi のモデル定義) */
 export type AgentModel = Parameters<StreamFn>[0];
-
-/**
- * 使えるモデル(available)から取得に使うモデルを選ぶ。名前は「provider/id」。
- * 指定(wanted)があればそれだけを探し、なければ失敗にする。指定がなければ preferred の順に探し、どれもなければ先頭を使う
- */
-export function pickModel<M extends { provider: string; id: string }>(available: readonly M[], wanted: string | undefined, preferred: readonly string[]): M {
-  const names = wanted ? [wanted] : preferred;
-  const model = names.map((w) => available.find((m) => `${m.provider}/${m.id}` === w)).find(Boolean) ?? (wanted ? undefined : available[0]);
-  if (!model) throw new ModelUnavailableError(wanted ? `モデル ${wanted} を使えません` : "Pi で使えるモデルがありません");
-  return model;
-}
 
 /** 例: 2026-12-06 09:30(土) Asia/Tokyo */
 function localTime(t: number): string {
@@ -143,6 +132,7 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
         outcome: !reason && status === "ok" ? "completed" : "failed",
         failure: reason,
         toolCalls,
+        toolDurationMs: collected.toolDurationMs,
         reportedCount: collected.reported?.filter((item) => item.site === site).length ?? null,
         acceptedCount: notices.filter((notice) => notice.source === site).length,
         excludedCounts: exclusions.get(site) ?? {},

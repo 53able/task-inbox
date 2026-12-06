@@ -1,7 +1,7 @@
 import { type HTMLElement, Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
 import { BrowserError } from "./browser.ts";
-import { createEgoBrowser, parseResult } from "./ego-browser.ts";
+import { createEgoBrowser, type Destinations, parseResult } from "./ego-browser.ts";
 
 const MARK = "@@TEST_MARK@@";
 const view = (url: string, spaceId = 7, extra: object = {}) => `log line\n${MARK}${JSON.stringify({ spaceId, url, text: "page", links: [{ text: "a", href: "https://app.slack.com/x" }, { bad: 1 }], ...extra })}\n`;
@@ -228,5 +228,83 @@ describe("ego lite のブラウザ", () => {
     const ac = new AbortController();
     await b.open("calendar", ac.signal);
     expect(signals).toEqual([ac.signal, ac.signal]);
+  });
+});
+
+describe("前に着いた通知の画面", () => {
+  const SLACK_HOME = "https://app.slack.com/client/T0123ABCD/C1";
+  const SLACK_ACTIVITY = "https://app.slack.com/client/T0123ABCD/activity-inbox";
+  const KNOWN = "https://app.slack.com/client/T0123ABCD/activity";
+  const pageScripts = (scripts: string[]) => scripts.filter((s) => !s.includes("finish(") && !s.includes('taskSpace("task-notify'));
+
+  it("一度着いた通知の画面を覚え、次は最初の画面を経ずに直接開く", async () => {
+    const destinations: Destinations = new Map();
+    const first = fakeRunner([SLACK_HOME, SLACK_ACTIVITY]);
+    await createEgoBrowser(first.run, { mark: MARK, destinations }).open("slack");
+    expect(destinations.get("slack")).toBe(KNOWN);
+    const second = fakeRunner([SLACK_ACTIVITY]);
+    const v = await createEgoBrowser(second.run, { mark: MARK, destinations }).open("slack");
+    expect(v).toMatchObject({ loginRequired: false, url: SLACK_ACTIVITY });
+    expect(pageScripts(second.scripts)).toHaveLength(1);
+    expect(pageScripts(second.scripts)[0]).toContain(`page.goto(${JSON.stringify(KNOWN)}`);
+  });
+
+  it.each([
+    ["ログイン画面", "https://slack.com/signin", true],
+    ["別の画面", "https://app.slack.com/client/T9999ZZZZ/activity-inbox", true],
+    ["描画されない", SLACK_ACTIVITY, false],
+  ])("覚えた画面が使えなければ(%s)捨てて、最初の画面からの手順に戻る", async (_name, landed, ready) => {
+    const destinations: Destinations = new Map([["slack", KNOWN]]);
+    let n = 0;
+    const f = fakeRunner([landed, SLACK_HOME, SLACK_ACTIVITY], { ready: () => (n++ === 0 ? ready : true) });
+    const v = await createEgoBrowser(f.run, { mark: MARK, destinations }).open("slack");
+    expect(v.url).toBe(SLACK_ACTIVITY);
+    expect(pageScripts(f.scripts)).toHaveLength(3);
+    expect(pageScripts(f.scripts)[1]).toContain("location.href");
+    // 手順をやり直して着いた画面を覚え直す
+    expect(destinations.get("slack")).toBe(KNOWN);
+  });
+
+  it.each(["browser_unavailable", "browser_timeout"] as const)("ブラウザがない・時間切れ(%s)は、やり直さずに投げ、覚えた画面は残す", async (code) => {
+    const destinations: Destinations = new Map([["slack", KNOWN]]);
+    const scripts: string[] = [];
+    const run = async (s: string) => {
+      scripts.push(s);
+      if (s.includes('taskSpace("task-notify')) return created();
+      throw new BrowserError(code);
+    };
+    await expect(createEgoBrowser(run, { mark: MARK, destinations }).open("slack")).rejects.toMatchObject({ code });
+    expect(pageScripts(scripts)).toHaveLength(1);
+    expect(destinations.get("slack")).toBe(KNOWN);
+  });
+
+  it("覚えた画面を開くスクリプトが失敗したら、最初の画面からの手順に戻る。中止のときは戻らない", async () => {
+    const destinations: Destinations = new Map([["slack", KNOWN]]);
+    let failed = false;
+    const f = fakeRunner([SLACK_HOME, SLACK_ACTIVITY]);
+    const run = async (s: string) => {
+      if (!failed && s.includes(KNOWN)) {
+        failed = true;
+        throw new BrowserError("browser_failed");
+      }
+      return f.run(s);
+    };
+    expect((await createEgoBrowser(run, { mark: MARK, destinations }).open("slack")).url).toBe(SLACK_ACTIVITY);
+
+    const controller = new AbortController();
+    const aborting = async (s: string) => {
+      if (s.includes('taskSpace("task-notify')) return created();
+      controller.abort();
+      throw new BrowserError("browser_aborted");
+    };
+    await expect(createEgoBrowser(aborting, { mark: MARK, destinations }).open("slack", controller.signal)).rejects.toMatchObject({ code: "browser_aborted" });
+    expect(destinations.get("slack")).toBe(KNOWN);
+  });
+
+  it("次の画面が決まらないサイト(Notion・カレンダー)は覚えない", async () => {
+    const destinations: Destinations = new Map();
+    const f = fakeRunner(["https://calendar.google.com/calendar/u/0/r/agenda"]);
+    await createEgoBrowser(f.run, { mark: MARK, destinations }).open("calendar");
+    expect(destinations.size).toBe(0);
   });
 });

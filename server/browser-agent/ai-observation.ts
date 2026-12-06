@@ -70,6 +70,7 @@ export function observeAiCalls(stream: StreamFn, now: () => number, configuredMo
     function finish(outcome: AiCallDiagnostic["outcome"]) {
       call.outcome = outcome;
       call.durationMs = Math.round(performance.now() - started);
+      diagnostic.totalDurationMs = (diagnostic.totalDurationMs ?? 0) + call.durationMs;
       if (call.confirmedRevision) diagnostic.confirmedRevisionCount++;
     }
 

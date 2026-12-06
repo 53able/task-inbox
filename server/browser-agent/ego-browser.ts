@@ -124,8 +124,8 @@ const startAction = (site: Site) => {
   if (!waitUrl) return gotoAction(startUrl);
   return `
 await page.goto(${JSON.stringify(startUrl)}, { timeout: 30000, waitUntil: "commit" });
+// 移る先に着いたらすぐ次へ進む(次の操作が、通知の画面の描画・パネルのボタンをそれぞれ待つ)
 await page.waitForFunction(([src, flags]) => new RegExp(src, flags).test(location.href), [${JSON.stringify(waitUrl.source)}, ${JSON.stringify(waitUrl.flags)}], { timeout: 20000 }).catch(() => {});
-await page.waitForTimeout(1000);
 `;
 };
 
@@ -182,7 +182,13 @@ export function parseResult(stdout: string, mark: string): RawView {
   };
 }
 
-export function createEgoBrowser(run: EgoRunner, opts: { mark?: string } = {}): Browser {
+/**
+ * 前に着いた通知の画面(サイトごと)。最初の画面から移る手順(数秒かかる)を省くために覚える。
+ * 次の画面が決まるサイト(Slack・Linear)だけが使う。値はコードが nextUrl で作った URL だけ
+ */
+export type Destinations = Map<Site, string>;
+
+export function createEgoBrowser(run: EgoRunner, opts: { mark?: string; destinations?: Destinations } = {}): Browser {
   const mark = opts.mark ?? `@@TASK_NOTIFY_${randomUUID()}@@`;
   let spaceId: number | null = null;
   let site: Site | null = null;
@@ -203,6 +209,24 @@ export function createEgoBrowser(run: EgoRunner, opts: { mark?: string } = {}): 
     site: s, url: raw.url, loginRequired: isLoginPage(s, raw.url), text: raw.text, links: raw.links,
     ...(SITE[s].panel?.region && raw.coverage ? { coverage: raw.coverage } : {}),
   });
+  /**
+   * 前に着いた通知の画面を直接開く。同じ通知の画面に着いて描画されたときだけ使う。
+   * ログイン画面・別の画面・描画されない・失敗のときは覚えた画面を捨て、最初の画面からの手順に戻る(中止は戻らずに投げる)
+   */
+  async function reuseDestination(s: Site, signal?: AbortSignal): Promise<RawView | null> {
+    const known = opts.destinations?.get(s);
+    // パネルを開く・読み始めの行を確かめるサイトでは使わない(その手順を飛ばしてページ全体を読ませない)
+    if (!known || SITE[s].panel || SITE[s].focusLine) return null;
+    try {
+      const raw = await exec(s, gotoAction(known), signal);
+      if (raw.ready !== false && nextUrl(s, raw.url) === known) return raw;
+    } catch (err) {
+      // 中止・ブラウザがない・時間切れは、やり直しても同じになるので覚えた画面を残して投げる
+      if (signal?.aborted || (err instanceof BrowserError && ["browser_aborted", "browser_unavailable", "browser_timeout"].includes(err.code))) throw err;
+    }
+    opts.destinations?.delete(s);
+    return null;
+  }
   const currentSite = () => {
     if (!site) throw new BrowserError("browser_failed", "ページを開いていません");
     return site;
@@ -214,9 +238,18 @@ export function createEgoBrowser(run: EgoRunner, opts: { mark?: string } = {}): 
     async open(s, signal) {
       site = null;
       const spec = SITE[s];
+      const reused = await reuseDestination(s, signal);
+      if (reused) {
+        site = s;
+        return view(s, reused);
+      }
       let raw = await exec(s, startAction(s), signal);
       const next = nextUrl(s, raw.url);
-      if (next) raw = await exec(s, gotoAction(next), signal);
+      if (next) {
+        raw = await exec(s, gotoAction(next), signal);
+        // 通知の画面に着いて描画されたときだけ、次回のために覚える
+        if (raw.ready !== false && nextUrl(s, raw.url) === next) opts.destinations?.set(s, next);
+      }
       // 最初の画面のまま: 描画が済んでいれば未ログインの公開ページ、済んでいなければ読み込みの途中
       else if (isPending(s, raw.url) && raw.ready === false) throw timedOut(s);
       if (spec.panel && !isLoginPage(s, raw.url)) raw = await exec(s, panelAction(spec.panel, spec.focusLine), signal);

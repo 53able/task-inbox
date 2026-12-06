@@ -89,9 +89,9 @@ describe("通知の取得 API", () => {
     const fetchNotices = vi.fn(async () => RESULT);
     const { api, lines } = capture({ fetchNotices });
     await api(req("POST", "/fetch", {}, { sites: "notion,slack,jira" }));
-    expect(fetchNotices).toHaveBeenLastCalledWith(["slack", "notion"], expect.any(Function));
+    expect(fetchNotices).toHaveBeenLastCalledWith(["slack", "notion"], expect.any(Function), undefined);
     await api(req("POST", "/fetch"));
-    expect(fetchNotices).toHaveBeenLastCalledWith(["slack", "linear", "notion", "calendar"], expect.any(Function));
+    expect(fetchNotices).toHaveBeenLastCalledWith(["slack", "linear", "notion", "calendar"], expect.any(Function), undefined);
     expect(await api(req("POST", "/fetch", {}, { sites: "jira" }))).toEqual({ status: 400, body: { error: "no_sites" } });
     expect(await api(req("POST", "/fetch", {}, { sites: "" }))).toEqual({ status: 400, body: { error: "no_sites" } });
     expect(fetchNotices).toHaveBeenCalledTimes(2);
@@ -284,7 +284,7 @@ describe("通知の取得 API", () => {
     expect(events()).toEqual([{
       level: 40, time: expect.any(Number), service: "task-inbox", event: "notification_fetch_completed",
       runId, requestCount: 1, durationMs: expect.any(Number), outcome: "partial",
-      sites: { slack: { outcome: "unknown", durationMs: 33 }, notion: { outcome: "completed", durationMs: 2 } },
+      sites: { slack: { outcome: "unknown", durationMs: 33, aiMs: 31 }, notion: { outcome: "completed", durationMs: 2 } },
     }]);
     expect(lines.join("")).not.toContain("private-");
     expect(lines.join("")).not.toContain("gpt-6-luna");
@@ -343,5 +343,118 @@ describe("通知の取得 API", () => {
     const { api, lines } = capture({ fetchNotices: async () => RESULT });
     expect((await api(req("GET", "/fetch"))).status).toBe(404);
     expect(lines).toEqual([]);
+  });
+});
+
+describe("時間の内訳", () => {
+  it("診断にブラウザ操作の時間を残し、ログにはブラウザ操作と AI の合計時間だけを出す", async () => {
+    const { api, events } = capture({
+      fetchNotices: async (_sites, observe) => {
+        observe("slack", {
+          ...completedSite(9000),
+          toolDurationMs: { open_site: 4200, scroll: 800, read_page: -5, private: 7 } as SiteFetchDiagnostic["toolDurationMs"],
+          ai: {
+            useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 2, confirmedRevisionCount: 0,
+            calls: [1000, 2500].map((durationMs) => ({
+              requestedModel: null, targetModel: null, reportedModel: null, confirmedRevision: null,
+              responseCount: 0, lastResponse: null, outcome: "completed" as const, durationMs,
+            })),
+          },
+        });
+        return { notices: [], sites: { slack: "ok" } };
+      },
+    });
+    const response = await api(req("POST", "/fetch", {}, { sites: "slack" }));
+    const diagnostic = (await api(diag(getRunId(response)))).body as FetchDiagnostic;
+    expect(diagnostic.sites.slack?.toolDurationMs).toEqual({ open_site: 4200, scroll: 800 });
+    expect(events()[0].sites).toEqual({ slack: { outcome: "completed", durationMs: 9000, browserMs: 5000, aiMs: 3500 } });
+  });
+
+  it("AI の時間は、診断から外れた古い呼び出しも含む全体の合計をログに出す", async () => {
+    const { api, events } = capture({
+      fetchNotices: async (_sites, observe) => {
+        observe("slack", {
+          ...completedSite(30000),
+          ai: {
+            useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 21000,
+            calls: [{ requestedModel: null, targetModel: null, reportedModel: null, confirmedRevision: null, responseCount: 0, lastResponse: null, outcome: "completed", durationMs: 1000 }],
+          },
+        });
+        return { notices: [], sites: { slack: "ok" } };
+      },
+    });
+    await api(req("POST", "/fetch", {}, { sites: "slack" }));
+    expect(events()[0].sites.slack.aiMs).toBe(21000);
+  });
+});
+
+describe("画面で選んだモデル", () => {
+  it("?model= のモデルを読み取りに渡す。空なら既定(undefined)", async () => {
+    const fetchNotices = vi.fn(async () => RESULT);
+    const { api } = capture({ fetchNotices });
+    await api(req("POST", "/fetch", {}, { sites: "slack", model: "anthropic/claude-haiku-5-5" }));
+    expect(fetchNotices).toHaveBeenLastCalledWith(["slack"], expect.any(Function), "anthropic/claude-haiku-5-5");
+    await api(req("POST", "/fetch", {}, { sites: "slack", model: "" }));
+    expect(fetchNotices).toHaveBeenLastCalledWith(["slack"], expect.any(Function), undefined);
+    // id に「/」などを含むモデル(openrouter などの一覧に出るもの)も受け付ける
+    for (const model of ["openrouter/anthropic/claude-haiku-5-5", "vercel-ai-gateway/x-ai/grok:free", "baseten/deepseek-ai/DeepSeek-V4@0731~1"]) {
+      await api(req("POST", "/fetch", {}, { sites: "slack", model }));
+      expect(fetchNotices).toHaveBeenLastCalledWith(["slack"], expect.any(Function), model);
+    }
+  });
+
+  it.each(["claude", "/id", "Anthropic/x", "anthropic/", "a/b c", "a/b?x=1", "a/b|c", `a/${"x".repeat(121)}`])(
+    "形の正しくないモデル名(%s)は読み取りを始めずに 400",
+    async (model) => {
+      const fetchNotices = vi.fn(async () => RESULT);
+      const { api, lines } = capture({ fetchNotices });
+      expect(await api(req("POST", "/fetch", {}, { sites: "slack", model }))).toEqual({ status: 400, body: { error: "invalid_model" } });
+      expect(fetchNotices).not.toHaveBeenCalled();
+      expect(lines).toEqual([]);
+    },
+  );
+
+  it("使えないモデルを選んだときは、選んだ公開モデルを明示指定として診断に残す", async () => {
+    const { api } = capture({
+      configuredModel: "openai-codex/gpt-6-luna",
+      fetchNotices: async () => { throw new ModelUnavailableError("モデル anthropic/claude-haiku-5-5 を使えません"); },
+    });
+    const response = await api(req("POST", "/fetch", {}, { sites: "slack", model: "anthropic/claude-haiku-5-5" }));
+    expect(response).toMatchObject({ status: 503, body: { error: "model_unavailable" } });
+    const result = (await api(diag(getRunId(response)))).body as FetchDiagnostic;
+    expect(result.sites.slack?.ai?.configuration).toEqual({ mode: "explicit", model: { provider: "anthropic", id: "claude-haiku-5-5" } });
+  });
+
+  it("取得中に別のモデルで押されたら断り、同じモデルなら実行中の結果を返す", async () => {
+    let release!: (r: FetchResult) => void;
+    const fetchNotices = vi.fn(() => new Promise<FetchResult>((r) => (release = r)));
+    const { api } = capture({ fetchNotices });
+    const first = api(req("POST", "/fetch", {}, { sites: "slack", model: "anthropic/claude-haiku-5-5" }));
+    expect(await api(req("POST", "/fetch", {}, { sites: "slack" }))).toEqual({ status: 409, body: { error: "busy" } });
+    expect(await api(req("POST", "/fetch", {}, { sites: "slack", model: "openai-codex/gpt-6-luna" }))).toEqual({ status: 409, body: { error: "busy" } });
+    const same = api(req("POST", "/fetch", {}, { sites: "slack", model: "anthropic/claude-haiku-5-5" }));
+    await Promise.resolve();
+    release(RESULT);
+    expect((await first).status).toBe(200);
+    expect(await same).toEqual(await first);
+    expect(fetchNotices).toHaveBeenCalledTimes(1);
+  });
+
+  it("GET /models は使えるモデルの一覧を返し、読めなければ 503", async () => {
+    const list = { models: [{ provider: "anthropic", id: "claude-haiku-5-5", name: "Claude Haiku 5.5" }], defaultModel: null, autoModel: "anthropic/claude-haiku-5-5" };
+    const ok = capture({ fetchNotices: async () => RESULT, listModels: async () => list });
+    expect(await ok.api(req("GET", "/models"))).toEqual({ status: 200, body: list });
+    const failing = capture({ fetchNotices: async () => RESULT, listModels: async () => { throw new Error("private-auth-detail"); } });
+    expect(await failing.api(req("GET", "/models"))).toEqual({ status: 503, body: { error: "model_unavailable" } });
+    const none = capture({ fetchNotices: async () => RESULT });
+    expect(await none.api(req("GET", "/models"))).toEqual({ status: 503, body: { error: "model_unavailable" } });
+  });
+
+  it("GET /models も同じ防御を通る(別オリジン・印なしは断る)", async () => {
+    const listModels = vi.fn(async () => ({ models: [], defaultModel: null, autoModel: null }));
+    const { api } = capture({ fetchNotices: async () => RESULT, listModels });
+    expect((await api(req("GET", "/models", { "x-task-notify": undefined }))).status).toBe(403);
+    expect((await api(req("GET", "/models", { origin: "https://evil.example" }))).status).toBe(403);
+    expect(listModels).not.toHaveBeenCalled();
   });
 });

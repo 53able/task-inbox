@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Notice } from "../notifications/notice";
 import { NotificationInbox } from "../notifications/inbox";
 import { type BrowserFetchResult, createBrowserNoticesApi, createBrowserNotificationSource } from "./browser-notification-source";
@@ -65,6 +65,27 @@ describe("ブラウザで取る通知元", () => {
     expect(seen![0]).toBe("/api/browser/fetch?sites=slack%2Cnotion");
     expect(seen![1]).toMatchObject({ method: "POST", headers: { "X-Task-Notify": "1" } });
     expect(seen![1]?.body).toBeUndefined();
+  });
+
+  it("選んだモデルはクエリに付け、一覧は GET /api/browser/models で読む", async () => {
+    const seen: [string, RequestInit | undefined][] = [];
+    const api = createBrowserNoticesApi(async (u, init) => {
+      seen.push([u, init]);
+      return new Response(JSON.stringify({ notices: [], sites: {}, models: [] }), { status: 200, headers: { "content-type": "application/json" } });
+    });
+    await api.fetch(["slack"], "openai-codex/gpt-6.1-sol");
+    await api.models();
+    expect(seen[0][0]).toBe("/api/browser/fetch?sites=slack&model=openai-codex%2Fgpt-6.1-sol");
+    expect(seen[1][0]).toBe("/api/browser/models");
+    expect(seen[1][1]).toMatchObject({ method: "GET", headers: { "X-Task-Notify": "1" } });
+  });
+
+  it("fetchNow は選んだモデルを API に渡す(なければ undefined)", async () => {
+    const fetch = vi.fn(async (..._args: unknown[]) => ({ notices: [], sites: {} }));
+    const src = createBrowserNotificationSource({ fetch });
+    await src.fetchNow(["slack"]);
+    await src.fetchNow(["slack"], "anthropic/claude-haiku-5-5");
+    expect(fetch.mock.calls).toEqual([[["slack"], undefined], [["slack"], "anthropic/claude-haiku-5-5"]]);
   });
 
   it("同じ通知を再取得しても、このタブに実際に入った件数を報告する", async () => {

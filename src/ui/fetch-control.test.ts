@@ -4,7 +4,7 @@ import type { BrowserFetchResult } from "../adapters/browser-notification-source
 import { LocalApiError } from "../adapters/local-api";
 import type { FetchDiagnostic, SiteFetchDiagnostic } from "../browser-fetch-contract";
 import type { Notice } from "../notifications/notice";
-import { createFetchControl, summarize } from "./fetch-control";
+import { createFetchControl, describeTiming, summarize } from "./fetch-control";
 
 const n = (source: Notice["source"]): Notice => ({ id: `${source}:${Math.random()}`, source, title: "t", detail: "d", url: "https://x", receivedAt: 1 });
 
@@ -265,5 +265,50 @@ describe("「通知を取得」ボタン", () => {
     await Promise.resolve();
     expect(s.diagnosticBody.textContent).toContain("second");
     expect(s.diagnosticBody.textContent).not.toContain("空表示");
+  });
+
+  it("サイト以外の理由(使えないモデル)でも押せなくし、理由を出す。解消すれば押せる", async () => {
+    document.body.innerHTML = '<span id="s"></span><button id="b"></button><details hidden><summary>x</summary><div id="d"></div></details><p id="w"></p>';
+    const button = document.querySelector("#b") as HTMLButtonElement;
+    const status = document.querySelector("#s") as HTMLElement;
+    let reason: string | undefined = "選んだモデル x/y は今は使えません";
+    const fetchNow = vi.fn(async () => ({ notices: [], sites: { slack: "ok" as const } }));
+    const onSettled = vi.fn();
+    const control = createFetchControl(
+      { button, status, details: document.querySelector("details")!, diagnosticBody: document.querySelector("#d")!, warning: document.querySelector("#w")! },
+      { fetchNow, diagnose: async () => { throw new Error("x"); }, sites: () => ["slack"], blocked: () => reason, onSettled },
+    );
+    expect(button.disabled).toBe(true);
+    expect(status.textContent).toBe("選んだモデル x/y は今は使えません");
+    button.click();
+    expect(fetchNow).not.toHaveBeenCalled();
+    reason = undefined;
+    control.refresh();
+    expect(button.disabled).toBe(false);
+    button.click();
+    await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(fetchNow).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("時間の内訳", () => {
+  const call = (durationMs: number) => ({
+    requestedModel: null, targetModel: null, reportedModel: null, confirmedRevision: null,
+    responseCount: 0, lastResponse: null, outcome: "completed" as const, durationMs,
+  });
+  it("ブラウザ操作を道具ごとに、AI を呼び出しの合計で出す", () => {
+    expect(describeTiming(entry({
+      toolDurationMs: { open_site: 7900, scroll: 1500 },
+      ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 2, confirmedRevisionCount: 0, calls: [call(800), call(6800)] },
+    }))).toBe("時間の内訳 ブラウザ操作 9.4秒(ページを開く 7.9秒・スクロール 1.5秒) ・ AI 7.6秒(2回)");
+  });
+  it("記録がなければ出さず、直近の呼び出しだけなら「直近」と添える", () => {
+    expect(describeTiming(entry())).toBeUndefined();
+    expect(describeTiming(entry({
+      ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, calls: [call(1000)] },
+    }))).toBe("時間の内訳 AI 1.0秒(直近1回)");
+    expect(describeTiming(entry({
+      ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 20500, calls: [call(1000)] },
+    }))).toBe("時間の内訳 AI 20.5秒(14回)");
   });
 });

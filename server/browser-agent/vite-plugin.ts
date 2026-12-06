@@ -3,39 +3,53 @@
 import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { Plugin } from "vite";
 import { apiPlugin } from "../http/api-middleware.ts";
-import { type AgentModel, pickModel, runBrowserAgent } from "./agent.ts";
+import { type AgentModel, runBrowserAgent } from "./agent.ts";
 import { API_PREFIX, createBrowserApi } from "./api.ts";
-import { createEgoBrowser, spawnEgoBrowser } from "./ego-browser.ts";
+import { createEgoBrowser, type Destinations, spawnEgoBrowser } from "./ego-browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
 import { ModelUnavailableError } from "./errors.ts";
-
-/** 指定がなければ、使えるものを上から選ぶ(安く速いモデル) */
-const PREFERRED = ["openai-codex/gpt-6-luna", "anthropic/claude-haiku-5-5"];
+import { describeModels, pickModel, PREFERRED_MODELS } from "./models.ts";
 
 export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {}): Plugin {
-  // Pi の認証(~/.pi/agent/auth.json のサブスクリプション)は、最初に取得したときに読み込む
-  let runtime: Promise<{ model: AgentModel; streamFn: StreamFn }> | null = null;
+  // Pi の認証(~/.pi/agent/auth.json のサブスクリプション)は、最初に使うときに読み込む。
+  // 使えるモデルは呼ぶたびに問い合わせる(起動後に pi で /login し直しても反映する)
+  let runtime: Promise<{ getAvailable: () => Promise<readonly AgentModel[]>; streamFn: StreamFn }> | null = null;
 
-  const loadModel = () =>
+  const loadRuntime = () =>
     (runtime ??= (async () => {
       const { ModelRuntime } = await import("@earendil-works/pi-coding-agent");
       const rt = await ModelRuntime.create();
-      const model = pickModel(await rt.getAvailable(), opts.model, PREFERRED);
       const streamFn: StreamFn = (m, c, o) => rt.streamSimple(m, c, o);
-      return { model, streamFn };
+      return { getAvailable: () => rt.getAvailable(), streamFn };
     })().catch((err) => {
       runtime = null; // ログインし直した後に再試行できるように
       throw err instanceof ModelUnavailableError ? err : new ModelUnavailableError(String(err));
     }));
 
+  const available = async () => {
+    const rt = await loadRuntime();
+    try {
+      return { rt, models: await rt.getAvailable() };
+    } catch (err) {
+      throw new ModelUnavailableError(String(err));
+    }
+  };
+
+  // 前に着いた通知の画面(Slack・Linear)。このサーバーが動いている間だけ覚え、次の取得で最初の画面からの移動を省く
+  const destinations: Destinations = new Map();
+
   const handle = createBrowserApi({
     configuredModel: opts.model,
-    fetchNotices: async (sites, observeSite) => {
+    listModels: async () => describeModels((await available()).models, opts.model),
+    fetchNotices: async (sites, observeSite, requested) => {
       const referenceAt = Date.now();
-      const { model, streamFn } = await loadModel();
+      const { rt, models } = await available();
+      // 画面で選んだモデルがあればそれだけを使う(使えなければ別のモデルに替えずに失敗させる)
+      const configuredModel = requested ?? opts.model;
+      const model = pickModel(models, configuredModel, PREFERRED_MODELS);
       // サイトごとに別々のエージェント・作業スペースで同時に読む
       return fetchAllSites(sites, (site) => runBrowserAgent({
-        browser: createEgoBrowser(spawnEgoBrowser({ bin: opts.egoBin })), model, configuredModel: opts.model, streamFn, sites: [site], observeSite, referenceAt,
+        browser: createEgoBrowser(spawnEgoBrowser({ bin: opts.egoBin }), { destinations }), model, configuredModel, streamFn: rt.streamFn, sites: [site], observeSite, referenceAt,
       }));
     },
   });
