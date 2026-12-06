@@ -76,6 +76,8 @@ function copyAiDiagnostic(diagnostic: AiFetchDiagnostic): AiFetchDiagnostic {
       : { mode: "auto" },
     callCount,
     confirmedRevisionCount,
+    ...(typeof diagnostic.totalDurationMs === "number" && Number.isSafeInteger(diagnostic.totalDurationMs) && diagnostic.totalDurationMs >= 0
+      ? { totalDurationMs: diagnostic.totalDurationMs } : {}),
     calls: diagnostic.calls.slice(-DIAGNOSTIC_CALL_LIMIT).map((call) => {
       // 応答は計装側で接続先も確認済み。履歴にも公開モデル形式の値だけをコピーする。
       const evidence = reportedModelEvidence("anthropic", call.reportedModel) ?? reportedModelEvidence("openai-codex", call.reportedModel);
@@ -108,6 +110,7 @@ export function copySiteDiagnostic(diagnostic: SiteFetchDiagnostic): SiteFetchDi
     reportedCount,
     acceptedCount,
     toolCalls: copyCounts(diagnostic.toolCalls, DIAGNOSTIC_TOOLS),
+    ...(diagnostic.toolDurationMs ? { toolDurationMs: copyCounts(diagnostic.toolDurationMs, DIAGNOSTIC_TOOLS) } : {}),
     excludedCounts: copyCounts(diagnostic.excludedCounts, EXCLUSIONS),
     model: copyAiModel(model) ?? undefined,
     ...(ai ? { ai: copyAiDiagnostic(ai) } : {}),

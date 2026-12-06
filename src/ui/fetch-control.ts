@@ -83,6 +83,21 @@ const EXCLUSIONS: Record<NoticeExclusion, string> = {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}秒`;
 
+/** 時間の内訳: ブラウザ操作(道具ごと)と AI 呼び出し。どちらも記録がなければ出さない */
+export function describeTiming(entry: SiteFetchDiagnostic): string | undefined {
+  const tools = (Object.keys(TOOLS) as DiagnosticTool[]).filter((tool) => (entry.toolDurationMs?.[tool] ?? 0) > 0);
+  const browserMs = tools.reduce((sum, tool) => sum + (entry.toolDurationMs?.[tool] ?? 0), 0);
+  const calls = entry.ai?.calls ?? [];
+  // 全体の合計があればそれを使う(古い呼び出しも含む)。なければ診断に残る直近の呼び出しだけを足す
+  const aiMs = entry.ai?.totalDurationMs ?? calls.reduce((sum, call) => sum + call.durationMs, 0);
+  const partial = entry.ai?.totalDurationMs === undefined && calls.length !== entry.ai?.callCount;
+  const parts = [
+    tools.length && `ブラウザ操作 ${seconds(browserMs)}(${tools.map((tool) => `${TOOLS[tool]} ${seconds(entry.toolDurationMs![tool]!)}`).join("・")})`,
+    // 診断に残る呼び出しは直近の分だけなので、全体の回数と違えば「直近」と添える
+    calls.length && `AI ${seconds(aiMs)}(${partial ? `直近${calls.length}` : entry.ai!.callCount}回)`,
+  ].filter(Boolean);
+  return parts.length ? `時間の内訳 ${parts.join(" ・ ")}` : undefined;
+}
 
 function describeCounts<K extends string>(counts: Partial<Record<K, number>>, labels: Record<K, string>, unit: string): string {
   return (Object.keys(labels) as K[])
@@ -159,7 +174,7 @@ function diagnosticView(diagnostic: FetchDiagnostic, result?: BrowserFetchResult
       h("p", { className: "fetch-site-observation" }, `${observation} ・ ${seconds(entry.durationMs)}`),
       h("p", { className: "fetch-site-counts" }, [reported, `サーバー採用 ${entry.acceptedCount}件`, added].filter(Boolean).join(" ・ ")),
       ...(failure ? [h("p", { className: "fetch-site-error" }, failure)] : []),
-      ...[exclusions, stepCounts && `ツール呼び出し要求 ${stepCounts}`, ...describeAi(entry), promptVersion]
+      ...[exclusions, stepCounts && `ツール呼び出し要求 ${stepCounts}`, describeTiming(entry), ...describeAi(entry), promptVersion]
         .filter((value): value is string => Boolean(value))
         .map((value) => h("p", { className: "fetch-site-meta" }, value)),
     ));

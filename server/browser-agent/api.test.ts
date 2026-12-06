@@ -284,7 +284,7 @@ describe("通知の取得 API", () => {
     expect(events()).toEqual([{
       level: 40, time: expect.any(Number), service: "task-inbox", event: "notification_fetch_completed",
       runId, requestCount: 1, durationMs: expect.any(Number), outcome: "partial",
-      sites: { slack: { outcome: "unknown", durationMs: 33 }, notion: { outcome: "completed", durationMs: 2 } },
+      sites: { slack: { outcome: "unknown", durationMs: 33, aiMs: 31 }, notion: { outcome: "completed", durationMs: 2 } },
     }]);
     expect(lines.join("")).not.toContain("private-");
     expect(lines.join("")).not.toContain("gpt-6-luna");
@@ -343,6 +343,48 @@ describe("通知の取得 API", () => {
     const { api, lines } = capture({ fetchNotices: async () => RESULT });
     expect((await api(req("GET", "/fetch"))).status).toBe(404);
     expect(lines).toEqual([]);
+  });
+});
+
+describe("時間の内訳", () => {
+  it("診断にブラウザ操作の時間を残し、ログにはブラウザ操作と AI の合計時間だけを出す", async () => {
+    const { api, events } = capture({
+      fetchNotices: async (_sites, observe) => {
+        observe("slack", {
+          ...completedSite(9000),
+          toolDurationMs: { open_site: 4200, scroll: 800, read_page: -5, private: 7 } as SiteFetchDiagnostic["toolDurationMs"],
+          ai: {
+            useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 2, confirmedRevisionCount: 0,
+            calls: [1000, 2500].map((durationMs) => ({
+              requestedModel: null, targetModel: null, reportedModel: null, confirmedRevision: null,
+              responseCount: 0, lastResponse: null, outcome: "completed" as const, durationMs,
+            })),
+          },
+        });
+        return { notices: [], sites: { slack: "ok" } };
+      },
+    });
+    const response = await api(req("POST", "/fetch", {}, { sites: "slack" }));
+    const diagnostic = (await api(diag(getRunId(response)))).body as FetchDiagnostic;
+    expect(diagnostic.sites.slack?.toolDurationMs).toEqual({ open_site: 4200, scroll: 800 });
+    expect(events()[0].sites).toEqual({ slack: { outcome: "completed", durationMs: 9000, browserMs: 5000, aiMs: 3500 } });
+  });
+
+  it("AI の時間は、診断から外れた古い呼び出しも含む全体の合計をログに出す", async () => {
+    const { api, events } = capture({
+      fetchNotices: async (_sites, observe) => {
+        observe("slack", {
+          ...completedSite(30000),
+          ai: {
+            useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 21000,
+            calls: [{ requestedModel: null, targetModel: null, reportedModel: null, confirmedRevision: null, responseCount: 0, lastResponse: null, outcome: "completed", durationMs: 1000 }],
+          },
+        });
+        return { notices: [], sites: { slack: "ok" } };
+      },
+    });
+    await api(req("POST", "/fetch", {}, { sites: "slack" }));
+    expect(events()[0].sites.slack.aiMs).toBe(21000);
   });
 });
 

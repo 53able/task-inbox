@@ -64,6 +64,8 @@ export interface AiFetchDiagnostic {
   configuration: { mode: "auto" } | { mode: "explicit"; model: AiModelDiagnostic | null };
   callCount: number;
   confirmedRevisionCount: number;
+  /** 終わった呼び出しすべての時間の合計(ミリ秒)。calls から外れた古い呼び出しも含む */
+  totalDurationMs?: number;
   /** 直近の呼び出し。集計値にはそれ以前の呼び出しも含む。 */
   calls: AiCallDiagnostic[];
 }
@@ -75,6 +77,8 @@ export interface SiteFetchDiagnostic {
   failure?: FetchFailureCode | "login_required" | "target_not_read";
   durationMs: number;
   toolCalls: Partial<Record<DiagnosticTool, number>>;
+  /** 道具ごとの実行時間の合計(ミリ秒)。ブラウザ操作の時間。AI の時間は ai.calls にある */
+  toolDurationMs?: Partial<Record<DiagnosticTool, number>>;
   /** 報告そのものがなければ null。0 は AI が 0 件と報告したことを示す。 */
   reportedCount: number | null;
   acceptedCount: number;

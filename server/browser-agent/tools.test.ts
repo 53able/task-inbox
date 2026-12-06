@@ -53,3 +53,29 @@ describe("AI に見せるページ", () => {
     expect(out).not.toContain("秘密");
   });
 });
+
+describe("ブラウザ操作の時間", () => {
+  it("道具ごとに実行時間を足す(失敗した実行も含む)", async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    let fail = false;
+    const browser = {
+      open: async () => (await wait(30), page()),
+      read: async () => (await wait(10), page()),
+      scroll: async () => {
+        await wait(20);
+        if (fail) throw new Error("x");
+        return page();
+      },
+      close: async () => {},
+    };
+    const { tools, collected } = createBrowserTools(browser as never, ["slack"]);
+    const run = (name: string, args: object) => tools.find((t) => t.name === name)!.execute("id", args as never);
+    await run("open_site", { site: "slack" });
+    await run("scroll", { direction: "down" });
+    fail = true;
+    await expect(run("scroll", { direction: "down" })).rejects.toThrow();
+    expect(collected.toolDurationMs.open_site).toBeGreaterThanOrEqual(25);
+    expect(collected.toolDurationMs.scroll).toBeGreaterThanOrEqual(35);
+    expect(collected.toolDurationMs.read_page).toBeUndefined();
+  });
+});

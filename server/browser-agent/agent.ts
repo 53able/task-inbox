@@ -132,6 +132,7 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
         outcome: !reason && status === "ok" ? "completed" : "failed",
         failure: reason,
         toolCalls,
+        toolDurationMs: collected.toolDurationMs,
         reportedCount: collected.reported?.filter((item) => item.site === site).length ?? null,
         acceptedCount: notices.filter((notice) => notice.source === site).length,
         excludedCounts: exclusions.get(site) ?? {},

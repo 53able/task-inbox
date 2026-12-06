@@ -55,6 +55,13 @@ function errorName(err: unknown): FetchFailureCode {
   return "internal_error";
 }
 
+const milliseconds = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
+/** 有効な値がなければ undefined(ログに項目を出さない) */
+const total = (values: unknown[]) => {
+  const valid = values.map(milliseconds).filter((v): v is number => v !== undefined);
+  return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0)) : undefined;
+};
+
 function logFetch(logger: NotificationLogger, diagnostic: FetchDiagnostic): void {
   const { runId, requestedSites, requestCount, durationMs, sites, error } = diagnostic;
   const loggedSites = Object.fromEntries(requestedSites.map((site) => {
@@ -65,7 +72,10 @@ function logFetch(logger: NotificationLogger, diagnostic: FetchDiagnostic): void
     const failure = entry?.failure;
     return [site, {
       outcome,
-      durationMs: typeof elapsed === "number" && Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : undefined,
+      durationMs: milliseconds(elapsed),
+      // 時間の内訳: ブラウザ操作(道具の実行)と AI 呼び出しの合計。数値だけを残す
+      browserMs: total(Object.values(entry?.toolDurationMs ?? {})),
+      aiMs: milliseconds(entry?.ai?.totalDurationMs) ?? total(entry?.ai?.calls.map((call) => call.durationMs) ?? []),
       failure: typeof failure === "string" && (failure === "login_required" || failure === "target_not_read" || Object.hasOwn(STATUS, failure))
         ? failure : undefined,
     }];

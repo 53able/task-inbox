@@ -22,6 +22,8 @@ export interface Collected {
   browserError: unknown;
   /** AI に見せたリンク(正規化済み)。報告のリンクはこの中にあるものだけを使う */
   seenLinks: Set<string>;
+  /** ブラウザの道具ごとの実行時間の合計(ミリ秒。失敗した実行も含む) */
+  toolDurationMs: Partial<Record<"open_site" | "read_page" | "scroll", number>>;
 }
 
 const MAX_LINKS = 60;
@@ -78,6 +80,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
     lastUrl: {},
     browserError: null,
     seenLinks: new Set(),
+    toolDurationMs: {},
   };
   let current: Site | null = null;
 
@@ -94,14 +97,17 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
     return text(describeView(v), { site: v.site, loginRequired: v.loginRequired });
   };
 
-  /** ブラウザの失敗は記録してから AI に伝える(AI は読めた分だけで報告できる) */
-  const guarded = async (site: Site, op: () => Promise<PageView>) => {
+  /** ブラウザの失敗は記録してから AI に伝える(AI は読めた分だけで報告できる)。かかった時間を道具ごとに足す */
+  const guarded = async (tool: keyof Collected["toolDurationMs"], site: Site, op: () => Promise<PageView>) => {
+    const started = performance.now();
     try {
       return record(await op());
     } catch (err) {
       collected.browserError = err;
       collected.siteErrors[site] = err;
       throw err;
+    } finally {
+      collected.toolDurationMs[tool] = (collected.toolDurationMs[tool] ?? 0) + Math.round(performance.now() - started);
     }
   };
 
@@ -115,7 +121,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
       execute: async (_id, p: { site: Site }, signal) => {
         // 開くのに失敗したら、前のサイトの読み直しにもさせない(失敗の原因も上書きしない)
         current = null;
-        return guarded(p.site, () => browser.open(p.site, signal));
+        return guarded("open_site", p.site, () => browser.open(p.site, signal));
       },
     },
     {
@@ -126,7 +132,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
       executionMode: "sequential",
       execute: async (_id, _p, signal) => {
         if (!current) throw new Error("先に open_site でページを開いてください");
-        return guarded(current, () => browser.read(signal));
+        return guarded("read_page", current, () => browser.read(signal));
       },
     },
     {
@@ -137,7 +143,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
       executionMode: "sequential",
       execute: async (_id, p: { direction: "down" | "up" }, signal) => {
         if (!current) throw new Error("先に open_site でページを開いてください");
-        return guarded(current, () => browser.scroll(p.direction, signal));
+        return guarded("scroll", current, () => browser.scroll(p.direction, signal));
       },
     },
     {
