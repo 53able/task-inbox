@@ -21,6 +21,7 @@ const MESSAGES: Record<FetchErrorCode, string> = {
   too_many_steps: "AI が読み取りを終えられませんでした。もう一度試してください。",
   unavailable: "この起動方法では通知を取得できません。pnpm dev または pnpm preview で起動してください。",
   no_sites: "取得するサイトを選んでください。",
+  invalid_model: "選んだモデルの名前が正しくありません。モデルを選び直してください。",
   busy: "別の取得が実行中です。終わってからもう一度試してください。",
   forbidden_remote: "この PC 以外からは通知を取得できません。この PC のブラウザで localhost を開いてください。",
   forbidden_host: "この PC 以外からは通知を取得できません。この PC のブラウザで localhost を開いてください。",
@@ -81,6 +82,7 @@ const EXCLUSIONS: Record<NoticeExclusion, string> = {
 };
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}秒`;
+
 
 function describeCounts<K extends string>(counts: Partial<Record<K, number>>, labels: Record<K, string>, unit: string): string {
   return (Object.keys(labels) as K[])
@@ -178,6 +180,10 @@ export function createFetchControl(
     fetchNow: (sites: NoticeSource[]) => Promise<BrowserFetchResult>;
     diagnose: (runId: string) => Promise<FetchDiagnostic>;
     sites: () => NoticeSource[];
+    /** サイト以外で取得できない理由(選んだモデルが使えないなど)。なければ undefined */
+    blocked?: () => string | undefined;
+    /** 取得が終わったとき(成功・失敗とも) */
+    onSettled?: () => void;
   },
 ) {
   let running = false;
@@ -187,12 +193,13 @@ export function createFetchControl(
     root.status.textContent = text;
     root.status.classList.toggle("is-error", error);
   };
+  const blockedReason = () => (opts.sites().length === 0 ? NO_SITES : opts.blocked?.());
   const refresh = () => {
-    const none = opts.sites().length === 0;
-    root.button.disabled = running || none;
+    const reason = blockedReason();
+    root.button.disabled = running || reason !== undefined;
     if (running) return;
-    // 未選択の理由は、最後の結果に添える(結果を上書きしない)
-    if (none) show(last.text ? `${last.text}(${NO_SITES})` : NO_SITES, last.error);
+    // 押せない理由は、最後の結果に添える(結果を上書きしない)
+    if (reason) show(last.text ? `${last.text}(${reason})` : reason, last.error);
     else show(last.text, last.error);
   };
   const updateDiagnostic = async (attempt: typeof last) => {
@@ -219,7 +226,7 @@ export function createFetchControl(
   };
   root.button.addEventListener("click", async () => {
     const sites = opts.sites();
-    if (running || sites.length === 0) return;
+    if (running || blockedReason() !== undefined) return;
     running = true;
     refresh();
     show("取得中…(ブラウザで読み取っています。1分ほどかかります)");
@@ -234,6 +241,7 @@ export function createFetchControl(
       running = false;
       refresh();
     }
+    opts.onSettled?.();
     void updateDiagnostic(last);
   });
   refresh();

@@ -1,10 +1,11 @@
 // ブラウザ向けの API(/api/browser/*)。「通知を取得」を受けて1回分の読み取りを走らせ、結果を返す。HTTP サーバーの種類に依存しない。
 
-import type { FetchDiagnostic, FetchErrorCode, FetchFailureCode, FetchResponse, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
+import type { FetchDiagnostic, FetchErrorCode, FetchFailureCode, FetchResponse, ModelListResponse, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import { type ApiRequest, type ApiResponse, guard, json } from "../http/local-guard.ts";
 import { BrowserError } from "./browser.ts";
 import { copySiteDiagnostic, emptyAiDiagnostic } from "./diagnostics.ts";
 import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { isModelName } from "./models.ts";
 import { createNotificationLogger, reportNotificationLogFailure, type NotificationLogger } from "./logger.ts";
 import { SITES, type Site, parseSiteList } from "./sites.ts";
 
@@ -20,10 +21,16 @@ interface RunningFetch {
 }
 
 export interface BrowserApiDeps {
+  /** サーバーの既定のモデル(BROWSER_AGENT_MODEL) */
   configuredModel?: string;
   logger?: NotificationLogger;
-  /** 1回分の読み取り(ブラウザとモデルの用意を含む)。sites は読むサイト(1つ以上) */
-  fetchNotices: (sites: readonly Site[], observeSite: ObserveSite) => Promise<FetchResult>;
+  /**
+   * 1回分の読み取り(ブラウザとモデルの用意を含む)。sites は読むサイト(1つ以上)。
+   * model は画面で選んだモデル(「provider/id」)。undefined ならサーバーの既定に従う
+   */
+  fetchNotices: (sites: readonly Site[], observeSite: ObserveSite, model: string | undefined) => Promise<FetchResult>;
+  /** 画面で選べるモデルの一覧。なければ一覧を出せない(model_unavailable) */
+  listModels?: () => Promise<ModelListResponse>;
 }
 
 const STATUS: Record<FetchFailureCode, number> = {
@@ -79,7 +86,7 @@ export function createBrowserApi(deps: BrowserApiDeps) {
   /** 同時に押されても読み取りは1回だけ(ブラウザのタブを取り合わない) */
   let running: RunningFetch | null = null;
 
-  async function execute(sites: readonly Site[], requestCount: () => number): Promise<ApiResponse> {
+  async function execute(sites: readonly Site[], model: string | undefined, requestCount: () => number): Promise<ApiResponse> {
     const runId = crypto.randomUUID();
     const startedAt = performance.now();
     const observations: FetchDiagnostic["sites"] = {};
@@ -89,7 +96,7 @@ export function createBrowserApi(deps: BrowserApiDeps) {
     let result: FetchResult | undefined;
     let error: FetchFailureCode | undefined;
     try {
-      result = await deps.fetchNotices(sites, observeSite);
+      result = await deps.fetchNotices(sites, observeSite, model);
     } catch (err) {
       error = errorName(err);
     }
@@ -105,7 +112,7 @@ export function createBrowserApi(deps: BrowserApiDeps) {
         reportedCount: null,
         acceptedCount: result?.notices.filter((notice) => notice.source === site).length ?? 0,
         excludedCounts: {},
-        ...(status === undefined && error === "model_unavailable" ? { ai: emptyAiDiagnostic(deps.configuredModel) } : {}),
+        ...(status === undefined && error === "model_unavailable" ? { ai: emptyAiDiagnostic(model ?? deps.configuredModel) } : {}),
       };
     }
     const count = requestCount();
@@ -128,12 +135,17 @@ export function createBrowserApi(deps: BrowserApiDeps) {
     return json(STATUS[failure], { error: failure, runId });
   }
 
-  /** 読むサイト: ?sites=slack,linear(画面で選んだもの)。指定がなければ全部 */
+  /**
+   * 読むサイト: ?sites=slack,linear(画面で選んだもの)。指定がなければ全部。
+   * 使うモデル: ?model=provider/id(画面で選んだもの)。指定がなければサーバーの既定
+   */
   async function fetchOnce(req: ApiRequest): Promise<ApiResponse> {
     const sites = req.query.sites === undefined ? SITES : parseSiteList(req.query.sites);
     if (sites.length === 0) return json(400, { error: "no_sites" satisfies FetchErrorCode });
-    // 取得中に同じサイトで押されたら実行中の結果を返す。別のサイトなら断る(違うサイトの結果を返さない)
-    const key = sites.join(",");
+    const model = req.query.model || undefined;
+    if (model !== undefined && !isModelName(model)) return json(400, { error: "invalid_model" satisfies FetchErrorCode });
+    // 取得中に同じサイト・同じモデルで押されたら実行中の結果を返す。違えば断る(違う条件の結果を返さない)
+    const key = `${sites.join(",")}|${model ?? ""}`;
     if (running) {
       if (running.key !== key) return json(409, { error: "busy" satisfies FetchErrorCode });
       running.requestCount++;
@@ -142,7 +154,7 @@ export function createBrowserApi(deps: BrowserApiDeps) {
     const run: RunningFetch = {
       key,
       requestCount: 1,
-      response: Promise.resolve().then(() => execute(sites, () => run.requestCount)).finally(() => (running = null)),
+      response: Promise.resolve().then(() => execute(sites, model, () => run.requestCount)).finally(() => (running = null)),
     };
     running = run;
     return run.response;
@@ -154,6 +166,14 @@ export function createBrowserApi(deps: BrowserApiDeps) {
     switch (`${req.method} ${req.path}`) {
       case "POST /fetch":
         return fetchOnce(req);
+      case "GET /models": {
+        if (!deps.listModels) return json(503, { error: "model_unavailable" satisfies FetchErrorCode });
+        try {
+          return json(200, await deps.listModels());
+        } catch {
+          return json(503, { error: "model_unavailable" satisfies FetchErrorCode });
+        }
+      }
       case "GET /diagnostics": {
         if (req.query.runId === undefined) return json(200, { runs: [...history.values()].reverse() });
         const diagnostic = history.get(req.query.runId);

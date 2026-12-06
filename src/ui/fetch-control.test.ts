@@ -266,4 +266,27 @@ describe("「通知を取得」ボタン", () => {
     expect(s.diagnosticBody.textContent).toContain("second");
     expect(s.diagnosticBody.textContent).not.toContain("空表示");
   });
+
+  it("サイト以外の理由(使えないモデル)でも押せなくし、理由を出す。解消すれば押せる", async () => {
+    document.body.innerHTML = '<span id="s"></span><button id="b"></button><details hidden><summary>x</summary><div id="d"></div></details><p id="w"></p>';
+    const button = document.querySelector("#b") as HTMLButtonElement;
+    const status = document.querySelector("#s") as HTMLElement;
+    let reason: string | undefined = "選んだモデル x/y は今は使えません";
+    const fetchNow = vi.fn(async () => ({ notices: [], sites: { slack: "ok" as const } }));
+    const onSettled = vi.fn();
+    const control = createFetchControl(
+      { button, status, details: document.querySelector("details")!, diagnosticBody: document.querySelector("#d")!, warning: document.querySelector("#w")! },
+      { fetchNow, diagnose: async () => { throw new Error("x"); }, sites: () => ["slack"], blocked: () => reason, onSettled },
+    );
+    expect(button.disabled).toBe(true);
+    expect(status.textContent).toBe("選んだモデル x/y は今は使えません");
+    button.click();
+    expect(fetchNow).not.toHaveBeenCalled();
+    reason = undefined;
+    control.refresh();
+    expect(button.disabled).toBe(false);
+    button.click();
+    await vi.waitFor(() => expect(onSettled).toHaveBeenCalledTimes(1));
+    expect(fetchNow).toHaveBeenCalledTimes(1);
+  });
 });

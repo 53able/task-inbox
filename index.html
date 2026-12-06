@@ -13,12 +13,14 @@
       <span class="hint">クリックで編集 ・ ⌘/Ctrl+Enter で解決切替 ・ ⌘/Ctrl+クリックでリンクを開く</span>
       <span class="fetch-control">
         <span id="site-picker" class="site-picker" role="group" aria-label="通知を取得するサイト"></span>
+        <select id="model-picker" class="model-picker" aria-label="通知の取得に使う AI モデル" aria-describedby="model-notice"></select>
         <button id="fetch-notices" class="fetch-button" type="button">通知を取得</button>
       </span>
       <button id="reset" class="btn-ghost" type="button">初期データに戻す</button>
     </header>
     <div class="fetch-feedback">
       <p id="fetch-status" class="fetch-status" role="status"></p>
+      <p id="model-notice" class="fetch-status" role="status"></p>
       <p id="fetch-warning" class="fetch-warning" role="status"></p>
       <details id="fetch-diagnostics" class="fetch-diagnostics" hidden>
         <summary>取得の内訳</summary>

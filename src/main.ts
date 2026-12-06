@@ -19,6 +19,7 @@ import { type Calendar, createCalendar } from "./ui/calendar";
 import { $ } from "./ui/dom";
 import { createNoticesPane, type NoticesPane } from "./ui/notices-pane";
 import { createFetchControl } from "./ui/fetch-control";
+import { createModelPicker } from "./ui/model-picker";
 import { createSitePicker } from "./ui/site-picker";
 
 // `pnpm dev:demo` のときだけサンプルデータを使う。保存先もデモと通常で分ける
@@ -143,6 +144,11 @@ function boot(): void {
   // 選択を変えたら、ボタンの押せる・押せないを更新する。control は作成時に選択を読むので picker を先に作る
   let fetchControl: ReturnType<typeof createFetchControl> | undefined;
   const sitePicker = createSitePicker($("#site-picker"), { storage, onChange: () => fetchControl?.refresh() });
+  // 使うモデル。選んだら次の取得から効く。使えないモデルのままなら取得を止める
+  const modelPicker = createModelPicker(
+    { select: $("#model-picker") as HTMLSelectElement, notice: $("#model-notice") },
+    { storage, load: browserApi.models, onChange: () => fetchControl?.refresh() },
+  );
   fetchControl = createFetchControl(
     {
       button: $("#fetch-notices") as HTMLButtonElement,
@@ -151,7 +157,14 @@ function boot(): void {
       diagnosticBody: $("#fetch-diagnostic-body"),
       warning: $("#fetch-warning"),
     },
-    { fetchNow: (sites) => browser.fetchNow(sites), diagnose: browserApi.diagnose, sites: () => sitePicker.selected() },
+    {
+      fetchNow: (sites) => browser.fetchNow(sites, modelPicker.selected()),
+      diagnose: browserApi.diagnose,
+      sites: () => sitePicker.selected(),
+      blocked: () => modelPicker.problem(),
+      // 取得の後は一覧を読み直す(ログインの状態が変わっていることがある)
+      onSettled: () => void modelPicker.reload(),
+    },
   );
   source = combineNotificationSources(demo ? [demo, browser] : [browser]);
   noticesPane = createNoticesPane($("#notices"), $("#notice-badge"), { now, onConvert });

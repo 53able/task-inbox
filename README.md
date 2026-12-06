@@ -69,10 +69,11 @@ main に push すると GitHub Actions（`.github/workflows/release.yml`）が�
 2. ターミナルで `pi` を起動し、`/login` で AI のサブスクリプション（ChatGPT / Claude など）にログインする
 3. `pnpm dev`（または `pnpm build` 後の `pnpm preview`）で起動する（静的ホスティングや `vite build` 後のファイルでは使えない）
 4. 「通知を取得」の左のチップで、取得するサイトを選ぶ（初めは全部。押すとその場で保存され、このブラウザでは次に開いたときも残る）。使わないサイトやログインしていないサイトは外しておく
+5. チップの右の選択欄で、使う AI モデルを選ぶ（初めは「自動」）。Pi でログイン済みのモデルだけが並ぶ。選ぶとその場で保存され、次の取得から使う（取得中に変えても、実行中の取得は変わらない）。保存したモデルが使えなくなったときは別のモデルに切り替えず、「通知を取得」を押せなくして理由を出す
 
 設定（`.env.local`、任意）:
 
-- `BROWSER_AGENT_MODEL` … 使うモデル。例: `openai-codex/gpt-6-luna`、`anthropic/claude-haiku-5-5`。未指定なら、Pi でログイン済みのものから上の順に選ぶ
+- `BROWSER_AGENT_MODEL` … 画面で「自動」（設定したときは「既定」と表示）を選んだときに使うモデル。例: `openai-codex/gpt-6-luna`、`anthropic/claude-haiku-5-5`。未指定なら、Pi でログイン済みのものから上の順に選ぶ。画面でモデルを選んだときは、そちらを使う
 - `EGO_BROWSER_BIN` … `ego-browser` コマンドの場所（PATH にない場合）
 
 AI がブラウザでできること（ページに書かれた指示による乗っ取り対策）:

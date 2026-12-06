@@ -15,6 +15,23 @@ export interface FetchResponse extends FetchResult {
   runId: string;
 }
 
+/** 通知の取得に使えるモデル(Pi で認証済みのもの)。名前は「provider/id」で指す */
+export interface SelectableModel {
+  provider: string;
+  id: string;
+  /** 表示名(例: GPT-6 Luna) */
+  name: string;
+}
+
+/** GET /api/browser/models の応答 */
+export interface ModelListResponse {
+  models: SelectableModel[];
+  /** サーバーの既定(BROWSER_AGENT_MODEL)。なければ null */
+  defaultModel: string | null;
+  /** モデルを指定しないときに実際に使うモデル。使えるものがなければ null */
+  autoModel: string | null;
+}
+
 export type DiagnosticTool = "open_site" | "read_page" | "scroll" | "report_notices";
 export type NoticeExclusion =
   | "invalid_site" | "site_not_read" | "empty_title" | "duplicate" | "limit"
@@ -91,13 +108,14 @@ export type FetchFailureCode = BrowserErrorCode | AgentRunErrorCode | "model_una
 
 /**
  * 画面が受け取りうるエラー名。
- * - 取得の失敗、要求の誤り(no_sites・busy・not_found)
+ * - 取得の失敗、要求の誤り(no_sites・invalid_model・busy・not_found)
  * - 共通部品(server/http)の防御・変換が返すもの(forbidden_*・missing_client_header・body_not_accepted)
  * - 画面側で作るもの(src/adapters/local-api.ts の unavailable・unknown)
  */
 export type FetchErrorCode =
   | FetchFailureCode
   | "no_sites"
+  | "invalid_model"
   | "busy"
   | "not_found"
   | "forbidden_remote"
