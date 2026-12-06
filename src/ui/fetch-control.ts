@@ -2,7 +2,7 @@
 
 import type { BrowserFetchResult } from "../adapters/browser-notification-source";
 import { LocalApiError } from "../adapters/local-api";
-import type { DiagnosticTool, FetchDiagnostic, FetchErrorCode, NoticeExclusion, SiteFetchDiagnostic, SiteStatus } from "../browser-fetch-contract";
+import type { AiAuthenticationResult, AiCallDiagnostic, AiModelDiagnostic, DiagnosticTool, FetchDiagnostic, FetchErrorCode, NoticeExclusion, SiteFetchDiagnostic, SiteStatus } from "../browser-fetch-contract";
 import { NOTICE_SOURCES, type NoticeSource, SOURCE_LABEL } from "../notifications/notice";
 import { h } from "./dom";
 
@@ -95,6 +95,44 @@ function describeSiteFailure(reason: SiteFetchDiagnostic["failure"]): string | u
   return reason && describe(reason);
 }
 
+const AI_OUTCOME: Record<AiCallDiagnostic["outcome"], string> = {
+  completed: "完了", failed: "失敗", aborted: "中断", unknown: "不明",
+};
+const AI_AUTHENTICATION: Record<AiAuthenticationResult, string> = {
+  request_accepted: "要求受付", rejected: "認証拒否", unknown: "不明",
+};
+const modelName = (model: AiModelDiagnostic | null | undefined) => model ? `${model.provider}/${model.id}` : "不明";
+
+function describeAi(entry: SiteFetchDiagnostic): string[] {
+  const ai = entry.ai;
+  if (!ai) return entry.model ? [`選択モデル ${modelName(entry.model)} ・ 実行モデル情報なし`] : [];
+
+  const configuration = ai.configuration.mode === "auto"
+    ? "自動選択"
+    : ai.configuration.model ? modelName(ai.configuration.model) : "明示指定（モデル不明）";
+  const summary = `用途 通知取得 ・ 設定 ${configuration} ・ 選択モデル ${modelName(entry.model)}`;
+  if (!ai.callCount) return [summary, "AI 呼び出し未実行"];
+
+  return [
+    summary,
+    `実行モデルのリビジョンを確認 ${ai.confirmedRevisionCount}/${ai.callCount}件`,
+    ...ai.calls.map((call, index) => {
+      const number = ai.callCount - ai.calls.length + index + 1;
+      const auth = AI_AUTHENTICATION[call.lastResponse?.authentication ?? "unknown"];
+      const response = call.lastResponse
+        ? ` ・ HTTP ${call.lastResponse.status} ・ 確認時刻 ${new Date(call.lastResponse.at).toLocaleString("ja-JP")}`
+        : "";
+      const responses = call.responseCount > 1 ? ` ・ HTTP 応答 ${call.responseCount}回` : "";
+      return [
+        `呼び出し ${number} ・ ${AI_OUTCOME[call.outcome]} ・ ${seconds(call.durationMs)}`,
+        `要求モデル ${modelName(call.requestedModel)} ・ 接続先 ${modelName(call.targetModel)}`,
+        `認証結果 ${auth}${response}${responses}`,
+        `応答モデル ${call.reportedModel ?? "不明"} ・ 実行リビジョン ${call.confirmedRevision ?? "不明"}`,
+      ].join(" ・ ");
+    }),
+  ];
+}
+
 function diagnosticView(diagnostic: FetchDiagnostic, result?: BrowserFetchResult): HTMLElement {
   const sites = h("div", { className: "fetch-diagnostic-sites" });
   for (const site of NOTICE_SOURCES) {
@@ -107,7 +145,7 @@ function diagnosticView(diagnostic: FetchDiagnostic, result?: BrowserFetchResult
       : result?.addedCounts && `このタブの一覧に追加 ${result.addedCounts[site] ?? 0}件`;
     const stepCounts = describeCounts(entry.toolCalls, TOOLS, "回");
     const exclusions = describeCounts(entry.excludedCounts, EXCLUSIONS, "件");
-    const model = entry.model && `モデル ${entry.model.provider}/${entry.model.id} ・ プロンプト版 ${entry.promptVersion ?? "不明"}`;
+    const promptVersion = (entry.promptVersion !== undefined || entry.model) && `プロンプト版 ${entry.promptVersion ?? "不明"}`;
     const observation = entry.coverage === "read" && entry.reportedCount === 0
       ? "読み取った範囲でAIの報告は0件でした"
       : COVERAGE[entry.coverage];
@@ -119,7 +157,7 @@ function diagnosticView(diagnostic: FetchDiagnostic, result?: BrowserFetchResult
       h("p", { className: "fetch-site-observation" }, `${observation} ・ ${seconds(entry.durationMs)}`),
       h("p", { className: "fetch-site-counts" }, [reported, `サーバー採用 ${entry.acceptedCount}件`, added].filter(Boolean).join(" ・ ")),
       ...(failure ? [h("p", { className: "fetch-site-error" }, failure)] : []),
-      ...[exclusions, stepCounts && `ツール呼び出し要求 ${stepCounts}`, model]
+      ...[exclusions, stepCounts && `ツール呼び出し要求 ${stepCounts}`, ...describeAi(entry), promptVersion]
         .filter((value): value is string => Boolean(value))
         .map((value) => h("p", { className: "fetch-site-meta" }, value)),
     ));

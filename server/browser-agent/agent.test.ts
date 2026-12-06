@@ -1,16 +1,21 @@
 import type { StreamFn } from "@earendil-works/pi-agent-core";
-import { createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
+import { createAssistantMessageEventStream, createFauxCore, fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import { describe, expect, it, vi } from "vitest";
 import type { FetchDiagnostic, FetchResponse } from "../../src/browser-fetch-contract.ts";
 import { pickModel, runBrowserAgent } from "./agent.ts";
-import { createBrowserApi } from "./api.ts";
+import { createBrowserApi as createApi, type BrowserApiDeps } from "./api.ts";
 import { AgentRunError, ModelUnavailableError } from "./errors.ts";
 import { type Browser, BrowserError, type PageView } from "./browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
+import { createNotificationLogger, type NotificationLogger } from "./logger.ts";
 import type { Site } from "./sites.ts";
 import { PROMPT_VERSION } from "./tools.ts";
 
 const NOW = Date.parse("2026-12-06T00:00:00Z");
+const CODEX_ENDPOINT = "https://chatgpt.com/backend-api";
+const ANTHROPIC_ENDPOINT = "https://api.anthropic.com";
+const quietLogger = createNotificationLogger({ write() {} });
+const createBrowserApi = (deps: BrowserApiDeps) => createApi({ ...deps, logger: deps.logger ?? quietLogger });
 
 const pages: Partial<Record<Site, PageView>> = {
   slack: {
@@ -287,6 +292,285 @@ describe("サイト別の診断", () => {
   const request = { remoteAddress: "127.0.0.1", headers: { host: "localhost", "x-task-notify": "1" } };
   const privateText = "private-notice-marker";
 
+  it.each(["response.completed", "response.incomplete"])("AI のモデルと再試行の証拠を分けて返す (%s)", async (eventType) => {
+    const dated = "gpt-6-sol-2026-12-06";
+    const selected = "gpt-6-astra";
+    const { model: fake, streamFn: respond } = faux([
+      fauxAssistantMessage(fauxToolCall("open_site", { site: "slack" }), { stopReason: "toolUse" }),
+      fauxAssistantMessage(fauxToolCall("report_notices", { notices: [] }), { stopReason: "toolUse" }),
+    ]);
+    const model = { ...fake, provider: "openai-codex", api: "openai-codex-responses", baseUrl: CODEX_ENDPOINT, id: selected } as const;
+    const target = { ...model, baseUrl: `${CODEX_ENDPOINT}/codex/responses`, id: "gpt-6-sol" };
+    let callCount = 0;
+    let time = NOW;
+    const streamFn: StreamFn = async (requested, ctx, opts) => {
+      const headers = { authorization: privateText };
+      if (++callCount === 1) {
+        // 同じ論理呼び出し内で、初回のHTTP応答は失敗しても後続の応答が成功する。
+        await opts?.onResponse?.({ status: 401, headers }, target);
+        time += 100;
+        await opts?.onResponse?.({ status: 200, headers }, target);
+        await opts?.onProviderStreamEvent?.({
+          type: eventType, response: { model: dated, body: privateText },
+        }, target);
+      } else {
+        await opts?.onResponse?.({ status: 200, headers }, model);
+        await opts?.onProviderStreamEvent?.({ type: "response.done", response: { model: "gpt-6.1-terra" } }, model);
+        await opts?.onProviderStreamEvent?.({ type: "response.created", response: { model: dated } }, model);
+      }
+      return respond(requested, ctx, { ...opts, onResponse: undefined });
+    };
+    const configuredModel = `openai-codex/${selected}`;
+    const handle = createBrowserApi({
+      configuredModel,
+      fetchNotices: (sites, observeSite) => runBrowserAgent({
+        browser: fakeBrowser().browser, model, configuredModel, streamFn, sites, observeSite, now: () => time,
+      }),
+    });
+    const response = await handle({ ...request, method: "POST", path: "/fetch", query: { sites: "slack" } });
+    expect(response.status).toBe(200);
+    const runId = (response.body as FetchResponse).runId;
+    const { body } = await handle({ ...request, method: "GET", path: "/diagnostics", query: { runId } });
+    expect(body).toMatchObject({ sites: { slack: {
+      model: { provider: "openai-codex", id: selected },
+      ai: {
+        useCase: "notification_fetch",
+        configuration: { mode: "explicit", model: { provider: "openai-codex", id: selected } },
+        callCount: 2, confirmedRevisionCount: 1,
+        calls: [
+          {
+            requestedModel: { provider: "openai-codex", id: selected },
+            targetModel: { provider: "openai-codex", id: "gpt-6-sol" },
+            reportedModel: dated, confirmedRevision: dated, outcome: "completed", durationMs: expect.any(Number),
+            responseCount: 2, lastResponse: { status: 200, at: NOW + 100, authentication: "request_accepted" },
+          },
+          {
+            reportedModel: "gpt-6.1-terra", confirmedRevision: null, outcome: "completed",
+            responseCount: 1, lastResponse: { status: 200, at: NOW + 100, authentication: "request_accepted" },
+          },
+        ],
+      },
+    } } });
+    expect(JSON.stringify(body)).not.toContain(privateText);
+  });
+
+  it("同時取得で Anthropic の同名応答、別サイトの認証失敗、重複取得を区別する", async () => {
+    const dated = "claude-haiku-4-5-20251001";
+    let releaseSlack!: () => void;
+    const holdSlack = new Promise<void>((resolve) => { releaseSlack = resolve; });
+    const fetchNotices = vi.fn<Parameters<typeof createBrowserApi>[0]["fetchNotices"]>((sites, observeSite) =>
+      fetchAllSites(sites, (site) => {
+        const slack = site === "slack";
+        const { model: fake, streamFn: respond } = faux(slack ? [
+          fauxAssistantMessage(fauxToolCall("open_site", { site }), { stopReason: "toolUse" }),
+          fauxAssistantMessage(fauxToolCall("report_notices", { notices: [] }), { stopReason: "toolUse" }),
+        ] : [
+          fauxAssistantMessage(privateText, { stopReason: "error", errorMessage: privateText }),
+        ]);
+        const model = slack
+          ? { ...fake, provider: "anthropic", api: "anthropic-messages", baseUrl: ANTHROPIC_ENDPOINT, id: dated } as const
+          : { ...fake, provider: "openai-codex", api: "openai-codex-responses", baseUrl: CODEX_ENDPOINT, id: "gpt-6-luna" } as const;
+        const now = () => slack ? NOW : NOW + 100;
+        const streamFn: StreamFn = async (m, ctx, opts) => {
+          const headers = { "x-private": privateText };
+          await opts?.onResponse?.({ status: slack ? 200 : 401, headers }, m);
+          if (slack) {
+            await holdSlack;
+            await opts?.onProviderStreamEvent?.({ type: "message_start", message: { model: dated } }, m);
+          } else {
+            releaseSlack();
+          }
+          return respond(m, ctx, { ...opts, onResponse: undefined });
+        };
+        return runBrowserAgent({ browser: fakeBrowser().browser, model, streamFn, now, sites: [site], observeSite });
+      }));
+    const handle = createBrowserApi({ fetchNotices });
+    const call = () => handle({ ...request, method: "POST", path: "/fetch", query: { sites: "slack,calendar" } });
+    const [first, second] = await Promise.all([call(), call()]);
+    expect(first.status).toBe(200);
+    expect(first.body).toEqual(second.body);
+    expect(fetchNotices).toHaveBeenCalledTimes(1);
+    const runId = (first.body as FetchResponse).runId;
+    const { body } = await handle({ ...request, method: "GET", path: "/diagnostics", query: { runId } });
+    expect(body).toMatchObject({
+      requestCount: 2,
+      sites: {
+        slack: { ai: {
+          configuration: { mode: "auto" }, callCount: 2, confirmedRevisionCount: 2,
+          calls: [
+            { confirmedRevision: dated, lastResponse: { status: 200, at: NOW, authentication: "request_accepted" } },
+            { confirmedRevision: dated, lastResponse: { status: 200, at: NOW, authentication: "request_accepted" } },
+          ],
+        } },
+        calendar: { failure: "model_failed", ai: {
+          callCount: 1, confirmedRevisionCount: 0,
+          calls: [{ reportedModel: null, outcome: "failed", lastResponse: { status: 401, at: NOW + 100, authentication: "rejected" } }],
+        } },
+      },
+    });
+    expect(JSON.stringify(body)).not.toContain(privateText);
+  });
+
+  it.each([undefined, 429])("構造化された認証結果のない失敗を認証拒否と推定しない (HTTP %s)", async (status) => {
+    const { model: fake, streamFn: respond } = faux([
+      fauxAssistantMessage(privateText, { stopReason: "error", errorMessage: `401 Unauthorized ${privateText}` }),
+    ]);
+    const model = { ...fake, provider: "anthropic", api: "anthropic-messages", baseUrl: ANTHROPIC_ENDPOINT, id: "claude-haiku-4-5-20251001" } as const;
+    const streamFn: StreamFn = async (m, ctx, opts) => {
+      if (status) await opts?.onResponse?.({ status, headers: {} }, m);
+      await opts?.onProviderStreamEvent?.({ type: "message_start", message: { model: privateText.repeat(20) } }, m);
+      return respond(m, ctx, { ...opts, onResponse: undefined });
+    };
+    const observeSite = vi.fn();
+    await expect(runBrowserAgent({
+      browser: fakeBrowser().browser, model, streamFn, sites: ["slack"], observeSite, now: () => NOW,
+    })).rejects.toMatchObject({ code: "model_failed" });
+    expect(observeSite).toHaveBeenCalledWith("slack", expect.objectContaining({
+      ai: expect.objectContaining({
+        callCount: 1, confirmedRevisionCount: 0,
+        calls: [expect.objectContaining({
+          outcome: "failed", reportedModel: null, confirmedRevision: null,
+          lastResponse: status ? { status, at: NOW, authentication: "unknown" } : null,
+        })],
+      }),
+    }));
+    expect(JSON.stringify(observeSite.mock.calls)).not.toContain(privateText);
+  });
+
+  it("プロバイダー応答前の例外も1呼び出しと数え、要求モデルを実行済みとは扱わない", async () => {
+    const { model } = faux([]);
+    const observeSite = vi.fn();
+    await expect(runBrowserAgent({
+      browser: fakeBrowser().browser, model, sites: ["slack"], observeSite,
+      streamFn: async () => { throw new Error(privateText); },
+    })).rejects.toMatchObject({ code: "model_failed" });
+    expect(observeSite).toHaveBeenCalledWith("slack", expect.objectContaining({
+      ai: expect.objectContaining({
+        callCount: 1, confirmedRevisionCount: 0,
+        calls: [expect.objectContaining({
+          outcome: "failed", reportedModel: null, confirmedRevision: null, lastResponse: null, targetModel: null,
+        })],
+      }),
+    }));
+  });
+
+  it("プロバイダーの応答前にストリームを中断した場合は、1呼び出しとして中断だけを記録する", async () => {
+    const { model } = faux([]);
+    const observeSite = vi.fn();
+    const streamFn: StreamFn = (_model, _context, options) => {
+      const response = createAssistantMessageEventStream();
+      options?.signal?.addEventListener("abort", () => {
+        const error = fauxAssistantMessage("中断", { stopReason: "aborted" });
+        response.push({ type: "error", reason: "aborted", error });
+        response.end(error);
+      }, { once: true });
+      return response;
+    };
+    await expect(runBrowserAgent({
+      browser: fakeBrowser().browser, model, streamFn, sites: ["slack"], observeSite, timeoutMs: 50,
+    })).rejects.toMatchObject({ code: "timeout" });
+    expect(observeSite).toHaveBeenCalledWith("slack", expect.objectContaining({
+      ai: expect.objectContaining({
+        callCount: 1, confirmedRevisionCount: 0,
+        calls: [expect.objectContaining({
+          outcome: "aborted", targetModel: null, lastResponse: null, reportedModel: null, confirmedRevision: null,
+        })],
+      }),
+    }));
+  });
+
+  it.each([
+    ["custom", "anthropic-messages", ANTHROPIC_ENDPOINT, "claude-haiku-4-5-20251001", null, "unknown"],
+    ["anthropic", "openai-codex-responses", CODEX_ENDPOINT, "gpt-6-luna-2026-12-06", null, "unknown"],
+    ["anthropic", "anthropic-messages", "https://proxy.example.test", "claude-haiku-4-5-20251001", null, "unknown"],
+    ["anthropic", "anthropic-messages", "https://api.anthropic.com/other", "claude-haiku-4-5-20251001", null, "unknown"],
+    ["anthropic", "anthropic-messages", "https://who@api.anthropic.com", "claude-haiku-4-5-20251001", null, "unknown"],
+    ["openai-codex", "openai-codex-responses", "https://chatgpt.com/backend-api?example", "gpt-6-luna-2026-12-06", null, "unknown"],
+    ["openai-codex", "openai-codex-responses", "https://chatgpt.com/backend-api#example", "gpt-6-luna-2026-12-06", null, "unknown"],
+    ["anthropic", "anthropic-messages", ANTHROPIC_ENDPOINT, "private-notice-marker", null, "request_accepted"],
+    ["anthropic", "anthropic-messages", ANTHROPIC_ENDPOINT, "e81b6f44-68cc-4013-9ba1-ad4e2c7af100", null, "request_accepted"],
+    ["anthropic", "anthropic-messages", ANTHROPIC_ENDPOINT, "claude-custom-20269999", null, "request_accepted"],
+    ["anthropic", "anthropic-messages", ANTHROPIC_ENDPOINT, "claude-haiku-4-5-20260229", null, "request_accepted"],
+    ["anthropic", "anthropic-messages", ANTHROPIC_ENDPOINT, "claude-fable-5-2", "claude-fable-5-2", "request_accepted"],
+    ["anthropic", "anthropic-messages", ANTHROPIC_ENDPOINT, "claude-haiku-8-8-20261206", null, "request_accepted"],
+    ["anthropic", "anthropic-messages", ANTHROPIC_ENDPOINT, "claude-haiku-4-5-20251001-20261206", null, "request_accepted"],
+    ["anthropic", "anthropic-messages", ANTHROPIC_ENDPOINT, "claude-fable-5-20261206\n", null, "request_accepted"],
+  ] as const)("報告モデルと認証には接続先と公開モデル形式の証拠を使う (%s / %s / %s / %s)", async (provider, api, baseUrl, raw, reportedModel, authentication) => {
+    const { model: fake, streamFn: respond } = faux([
+      fauxAssistantMessage(fauxToolCall("report_notices", { notices: [] }), { stopReason: "toolUse" }),
+    ]);
+    const model = {
+      ...fake, provider, api,
+      baseUrl: api === "anthropic-messages" ? ANTHROPIC_ENDPOINT : CODEX_ENDPOINT,
+      id: api === "anthropic-messages" ? "claude-fable-5" : "gpt-6-luna",
+    };
+    const streamFn: StreamFn = async (m, ctx, opts) => {
+      const target = { ...m, baseUrl };
+      await opts?.onResponse?.({ status: 200, headers: {} }, target);
+      const event = api === "anthropic-messages"
+        ? { type: "message_start", message: { model: raw } }
+        : { type: "response.completed", response: { model: raw } };
+      await opts?.onProviderStreamEvent?.(event, target);
+      return respond(m, ctx, { ...opts, onResponse: undefined });
+    };
+    const handle = createBrowserApi({
+      fetchNotices: (sites, observeSite) => runBrowserAgent({
+        browser: fakeBrowser().browser, model, streamFn, sites, observeSite, now: () => NOW,
+      }),
+    });
+    const response = await handle({ ...request, method: "POST", path: "/fetch", query: { sites: "slack" } });
+    const runId = (response.body as FetchResponse).runId;
+    const { body } = await handle({ ...request, method: "GET", path: "/diagnostics", query: { runId } });
+    expect(body).toMatchObject({ sites: { slack: { ai: {
+      callCount: 1, confirmedRevisionCount: 0, calls: [{
+        targetModel: authentication === "unknown" ? null : { provider, id: model.id },
+        reportedModel, confirmedRevision: null, lastResponse: { status: 200, at: NOW, authentication },
+      }],
+    } } } });
+    if (provider === "anthropic" && api === "anthropic-messages") {
+      expect((body as FetchDiagnostic).sites.slack?.model).toEqual({ provider: "anthropic", id: "claude-fable-5" });
+    }
+    if (!reportedModel) expect(JSON.stringify(body)).not.toContain(raw);
+  });
+
+  it.each([
+    ["custom", "arn:aws:bedrock:us-east-1:123456789012:application-inference-profile/sample"],
+    ["openai", "ft:gpt-4o-mini:private-tenant:job-123"],
+    ["custom", "eyJhbGciOiJIUzI1NiJ9.eyJ1c2VyIjoiam9obiJ9.mock-signature"],
+    ["custom", "projects/private-tenant/models/test-model"],
+    ["custom", "private-notice-marker"],
+    ["openai-codex", "123456789012"],
+    ["openai-codex", "gpt-98-luna"],
+  ])("設定・選択・要求・接続先に公開モデル以外の識別子を残さない (%s / %s)", async (provider, id) => {
+    const { model: fake, streamFn } = faux([
+      fauxAssistantMessage(fauxToolCall("report_notices", { notices: [] }), { stopReason: "toolUse" }),
+    ]);
+    const model = { ...fake, provider, id };
+    const configuredModel = `${provider}/${id}`;
+    const observed = vi.fn();
+    const handle = createBrowserApi({
+      configuredModel,
+      fetchNotices: (sites, observeSite) => runBrowserAgent({
+        browser: fakeBrowser().browser, model, streamFn, configuredModel, sites, now: () => NOW,
+        observeSite(site, diagnostic) {
+          observed(diagnostic);
+          observeSite(site, diagnostic);
+        },
+      }),
+    });
+    const response = await handle({ ...request, method: "POST", path: "/fetch", query: { sites: "slack" } });
+    const runId = (response.body as FetchResponse).runId;
+    const { body } = await handle({ ...request, method: "GET", path: "/diagnostics", query: { runId } });
+    expect(body).toMatchObject({ sites: { slack: { ai: {
+      configuration: { mode: "explicit", model: null },
+      calls: [{ requestedModel: null, targetModel: null, lastResponse: { status: 200, authentication: "unknown" } }],
+    } } } });
+    expect((body as FetchDiagnostic).sites.slack?.model).toBeUndefined();
+    expect(observed).toHaveBeenCalledOnce();
+    expect(JSON.stringify(observed.mock.calls)).not.toContain(id);
+    expect(JSON.stringify(body)).not.toContain(id);
+  });
+
   it("1サイトの取得でAIが対象を開かずに0件を報告した理由を記録する", async () => {
     const { browser, calls } = fakeBrowser();
     const { model, streamFn } = faux([
@@ -307,7 +591,8 @@ describe("サイト別の診断", () => {
     } } });
   });
 
-  const api = (failures: Partial<Record<Site, BrowserError["code"]>>) => createBrowserApi({
+  const api = (failures: Partial<Record<Site, BrowserError["code"]>>, logger?: NotificationLogger) => createBrowserApi({
+    logger,
     fetchNotices: (sites, observeSite) => fetchAllSites(sites, (site) => {
       const failure = failures[site];
       const browser = fakeBrowser().browser;
@@ -347,7 +632,6 @@ describe("サイト別の診断", () => {
           outcome: "completed", reportedCount: 3, acceptedCount: 1,
           excludedCounts: { duplicate: 1, empty_title: 1 },
           toolCalls: { open_site: 1, report_notices: 1 }, promptVersion: PROMPT_VERSION,
-          model: { provider: expect.any(String), id: expect.any(String) },
         },
       },
     });
@@ -355,9 +639,11 @@ describe("サイト別の診断", () => {
   });
 
   it("全サイトが失敗した場合も各サイトの終了理由を保存し、ログに自由文を出さない", async () => {
+    const lines: string[] = [];
+    const logger = createNotificationLogger({ write: (line) => { lines.push(line); } });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const handle = api({ slack: "browser_timeout", linear: "browser_failed", notion: "browser_unavailable", calendar: "browser_aborted" });
+      const handle = api({ slack: "browser_timeout", linear: "browser_failed", notion: "browser_unavailable", calendar: "browser_aborted" }, logger);
       const response = await handle({ ...request, method: "POST", path: "/fetch", query: {} });
       expect(response.status).toBe(504);
       const runId = (response.body as FetchResponse).runId;
@@ -368,7 +654,18 @@ describe("サイト別の診断", () => {
         "browser_timeout", "browser_failed", "browser_unavailable", "browser_aborted",
       ]);
       expect(JSON.stringify(result)).not.toContain(privateText);
-      expect(warn.mock.calls).toEqual([["[task-notify] 通知の取得に失敗: browser_timeout"]]);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).not.toContain(privateText);
+      expect(JSON.parse(lines[0])).toMatchObject({
+        level: 50, runId, outcome: "failure", error: "browser_timeout",
+        sites: {
+          slack: { failure: "browser_timeout" },
+          linear: { failure: "browser_failed" },
+          notion: { failure: "browser_unavailable" },
+          calendar: { failure: "browser_aborted" },
+        },
+      });
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
     }

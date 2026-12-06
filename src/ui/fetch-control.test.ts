@@ -175,6 +175,54 @@ describe("「通知を取得」ボタン", () => {
     expect(s.status.textContent).toContain("AI を使えません");
   });
 
+  it("AI の設定・選択・応答・認証を分け、未実行と旧形式も区別する", async () => {
+    const model = { provider: "openai-codex", id: "gpt-6-luna" };
+    const revision = "gpt-6-luna-2026-12-06";
+    const at = Date.parse("2026-12-06T00:00:00Z");
+    const diagnose = vi.fn(async (id: string) => diagnosis(id, {
+      slack: entry({ model, ai: {
+        useCase: "notification_fetch", configuration: { mode: "explicit", model },
+        callCount: 2, confirmedRevisionCount: 1,
+        calls: [
+          {
+            requestedModel: model, targetModel: model, reportedModel: revision, confirmedRevision: revision,
+            responseCount: 1, lastResponse: { status: 200, at, authentication: "request_accepted" }, outcome: "completed", durationMs: 1230,
+          },
+          {
+            requestedModel: model, targetModel: model, reportedModel: null, confirmedRevision: null,
+            responseCount: 1, lastResponse: { status: 401, at, authentication: "rejected" }, outcome: "failed", durationMs: 700,
+          },
+        ],
+      } }),
+      linear: entry({ outcome: "not_started", ai: {
+        useCase: "notification_fetch", configuration: { mode: "explicit", model: null },
+        callCount: 0, confirmedRevisionCount: 0, calls: [],
+      } }),
+      notion: entry({ promptVersion: 42, ai: {
+        useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 1, confirmedRevisionCount: 0,
+        calls: [{
+          requestedModel: null, targetModel: null, reportedModel: null, confirmedRevision: null,
+          responseCount: 1, lastResponse: { status: 200, at, authentication: "unknown" }, outcome: "completed", durationMs: 1200,
+        }],
+      } }),
+      calendar: entry({ model, failure: "login_required" }),
+    }));
+    const s = setup(async () => ({ notices: [], sites: {}, runId: "ai-run" }), [...selected], diagnose);
+    s.button.click();
+    await vi.waitFor(() => expect(s.diagnosticBody.textContent).toContain("実行モデルのリビジョンを確認 1/2件"));
+    const diagnosisText = s.diagnosticBody.textContent;
+    expect(diagnosisText).toContain("用途 通知取得 ・ 設定 openai-codex/gpt-6-luna ・ 選択モデル openai-codex/gpt-6-luna");
+    expect(diagnosisText).toContain("認証結果 認証拒否 ・ HTTP 401 ・ 確認時刻");
+    expect(diagnosisText).toContain("認証結果 不明 ・ HTTP 200 ・ 確認時刻");
+    expect(diagnosisText).toContain("応答モデル 不明 ・ 実行リビジョン 不明");
+    expect(diagnosisText).toContain(`実行リビジョン ${revision}`);
+    expect(diagnosisText).toContain("AI 呼び出し未実行");
+    expect(diagnosisText).toContain("設定 明示指定（モデル不明）");
+    expect(diagnosisText).toContain("プロンプト版 42");
+    expect(diagnosisText).toContain("実行モデル情報なし");
+    expect(diagnosisText).toContain("ego lite でログインが必要");
+  });
+
   it("AIが対象を読まずに報告した場合は、理由と再取得の案内を表示する", async () => {
     const diagnose = vi.fn(async (id: string) => diagnosis(id, {
       slack: entry({ failure: "target_not_read", outcome: "failed", coverage: "not_read" }),

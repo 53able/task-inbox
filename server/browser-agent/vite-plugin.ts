@@ -29,12 +29,13 @@ export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {
     }));
 
   const handle = createBrowserApi({
+    configuredModel: opts.model,
     fetchNotices: async (sites, observeSite) => {
       const referenceAt = Date.now();
       const { model, streamFn } = await loadModel();
       // サイトごとに別々のエージェント・作業スペースで同時に読む
       return fetchAllSites(sites, (site) => runBrowserAgent({
-        browser: createEgoBrowser(spawnEgoBrowser({ bin: opts.egoBin })), model, streamFn, sites: [site], observeSite, referenceAt,
+        browser: createEgoBrowser(spawnEgoBrowser({ bin: opts.egoBin })), model, configuredModel: opts.model, streamFn, sites: [site], observeSite, referenceAt,
       }));
     },
   });
