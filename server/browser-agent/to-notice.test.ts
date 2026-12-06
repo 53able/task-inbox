@@ -113,4 +113,19 @@ describe("AI の報告を通知にする", () => {
     const many = Array.from({ length: 50 }, (_, i) => ({ site: "slack" as const, title: `n${i}` }));
     expect(reportedToNotices(many, { now: NOW })).toHaveLength(30);
   });
+
+  it("AI の提案(要対応か・優先度)は決まった値だけを残す", () => {
+    const [a, b, c] = reportedToNotices(
+      [
+        { site: "slack", title: "A", url: "https://app.slack.com/client/T1/C1/p1", suggestion: "task", priority: "high" },
+        { site: "slack", title: "B", url: "https://app.slack.com/client/T1/C1/p2", suggestion: "info", priority: "high" },
+        { site: "slack", title: "C", url: "https://app.slack.com/client/T1/C1/p3", suggestion: "urgent" },
+      ],
+      { now: NOW },
+    );
+    expect(a.suggestion).toEqual({ action: "task", priority: "high" });
+    expect(b.suggestion).toEqual({ action: "info" });
+    expect(c.suggestion).toBeUndefined();
+    expect("suggestion" in c).toBe(false);
+  });
 });

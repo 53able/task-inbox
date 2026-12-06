@@ -1,6 +1,6 @@
 // AI が報告した通知を、検証してから通知一覧の形(Notice)にする。AI の出力はページ由来の文字列を含むので信用しない。
 
-import type { Notice } from "../../src/notifications/notice.ts";
+import { type Notice, readSuggestion } from "../../src/notifications/notice.ts";
 import type { NoticeExclusion } from "../../src/browser-fetch-contract.ts";
 import { calendarExclusion } from "./calendar-window.ts";
 import { SITE, type Site, isAllowedUrl, isSite, safeUrl } from "./sites.ts";
@@ -13,6 +13,10 @@ export interface ReportedNotice {
   url?: string;
   calendarStart?: string;
   calendarEnd?: string;
+  /** AI の提案: 自分の対応が要るか(task)、知らせだけか(info)。AI の出力なので検査してから使う */
+  suggestion?: string;
+  /** 対応が要るときの優先度(high・mid・low) */
+  priority?: string;
 }
 
 const MAX_NOTICES = 30;
@@ -95,6 +99,7 @@ export function reportedToNotices(items: readonly ReportedNotice[], opts: ToNoti
       opts.onExclude?.(item.site, "duplicate");
       continue;
     }
+    const suggestion = readSuggestion({ action: item.suggestion, priority: item.priority });
     out.set(id, {
       id,
       source: item.site,
@@ -102,6 +107,7 @@ export function reportedToNotices(items: readonly ReportedNotice[], opts: ToNoti
       detail: detail || SITE[item.site].defaultDetail,
       url,
       receivedAt: opts.now,
+      ...(suggestion ? { suggestion } : {}),
     });
   }
   return [...out.values()];

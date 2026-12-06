@@ -207,6 +207,18 @@ button {
 .notice.is-done {
   opacity: 0.55;
 }
+.notice-suggest {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid currentColor;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.notice-suggest.is-task { color: var(--mid); }
+.notice-suggest.is-task.is-high { color: var(--high); }
+.notice-suggest.is-task.is-low { color: var(--low); }
 .notice-meta {
   display: flex;
   justify-content: space-between;
