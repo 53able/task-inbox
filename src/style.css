@@ -397,6 +397,16 @@ button {
 .cm-due.is-today { color: var(--today); border-color: currentColor; }
 .cm-due.is-overdue { color: #fff; background: var(--high); border-color: var(--high); }
 
+.cm-ai { color: var(--claude); border-color: currentColor; }
+.cm-ai.is-returned { color: var(--accent); }
+.editor .cm-ai-note {
+  color: var(--ink);
+  font-style: italic;
+}
+.editor .cm-ai-request {
+  color: var(--claude);
+}
+
 .cm-chip {
   display: inline-flex;
   align-items: center;
