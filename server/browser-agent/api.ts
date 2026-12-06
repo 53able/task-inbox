@@ -5,6 +5,7 @@ import { type ApiRequest, type ApiResponse, guard, json } from "../http/local-gu
 import { BrowserError } from "./browser.ts";
 import { copySiteDiagnostic, emptyAiDiagnostic } from "./diagnostics.ts";
 import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { createNotificationLogger, reportNotificationLogFailure, type NotificationLogger } from "./logger.ts";
 import { SITES, type Site, parseSiteList } from "./sites.ts";
 
 export const API_PREFIX = "/api/browser";
@@ -20,6 +21,7 @@ interface RunningFetch {
 
 export interface BrowserApiDeps {
   configuredModel?: string;
+  logger?: NotificationLogger;
   /** 1回分の読み取り(ブラウザとモデルの用意を含む)。sites は読むサイト(1つ以上) */
   fetchNotices: (sites: readonly Site[], observeSite: ObserveSite) => Promise<FetchResult>;
 }
@@ -38,13 +40,42 @@ const STATUS: Record<FetchFailureCode, number> = {
 };
 
 function errorName(err: unknown): FetchFailureCode {
-  if ((err instanceof BrowserError || err instanceof AgentRunError) && Object.hasOwn(STATUS, err.code)) return err.code;
+  if (err instanceof BrowserError || err instanceof AgentRunError) {
+    const code = err.code;
+    if (typeof code === "string" && Object.hasOwn(STATUS, code)) return code;
+  }
   if (err instanceof ModelUnavailableError) return "model_unavailable";
   return "internal_error";
 }
 
+function logFetch(logger: NotificationLogger, diagnostic: FetchDiagnostic): void {
+  const { runId, requestedSites, requestCount, durationMs, sites, error } = diagnostic;
+  const loggedSites = Object.fromEntries(requestedSites.map((site) => {
+    const entry = sites[site];
+    const state = entry?.outcome;
+    const outcome = state === "completed" || state === "failed" || state === "not_started" ? state : "unknown";
+    const elapsed = entry?.durationMs;
+    const failure = entry?.failure;
+    return [site, {
+      outcome,
+      durationMs: typeof elapsed === "number" && Number.isFinite(elapsed) && elapsed >= 0 ? elapsed : undefined,
+      failure: typeof failure === "string" && (failure === "login_required" || failure === "target_not_read" || Object.hasOwn(STATUS, failure))
+        ? failure : undefined,
+    }];
+  }));
+  const completed = Object.values(loggedSites).filter((site) => site.outcome === "completed").length;
+  const outcome = error || completed === 0 ? "failure" : completed === requestedSites.length ? "success" : "partial";
+  const level = outcome === "failure" ? "error" : outcome === "partial" ? "warn" : "info";
+  try {
+    logger[level]({ event: "notification_fetch_completed", runId, requestCount, durationMs, outcome, sites: loggedSites, error });
+  } catch {
+    reportNotificationLogFailure();
+  }
+}
+
 export function createBrowserApi(deps: BrowserApiDeps) {
   const history = new Map<string, FetchDiagnostic>();
+  const logger = deps.logger ?? createNotificationLogger();
   /** 同時に押されても読み取りは1回だけ(ブラウザのタブを取り合わない) */
   let running: RunningFetch | null = null;
 
@@ -61,7 +92,6 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       result = await deps.fetchNotices(sites, observeSite);
     } catch (err) {
       error = errorName(err);
-      console.warn(`[task-notify] 通知の取得に失敗: ${error}`);
     }
     const executionSites: FetchDiagnostic["sites"] = {};
     for (const site of sites) {
@@ -79,7 +109,7 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       };
     }
     const count = requestCount();
-    history.set(runId, {
+    const diagnostic: FetchDiagnostic = {
       runId,
       requestedSites: [...sites],
       requestCount: count,
@@ -88,9 +118,11 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       durationMs: Math.round(performance.now() - startedAt),
       sites: executionSites,
       ...(error ? { error } : {}),
-    });
+    };
+    history.set(runId, diagnostic);
     const oldest = history.keys().next();
     if (history.size > DIAGNOSTIC_LIMIT && !oldest.done) history.delete(oldest.value);
+    logFetch(logger, diagnostic);
     if (result) return json(200, { ...result, runId } satisfies FetchResponse);
     const failure = error ?? "internal_error";
     return json(STATUS[failure], { error: failure, runId });

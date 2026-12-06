@@ -3,16 +3,19 @@ import { createAssistantMessageEventStream, createFauxCore, fauxAssistantMessage
 import { describe, expect, it, vi } from "vitest";
 import type { FetchDiagnostic, FetchResponse } from "../../src/browser-fetch-contract.ts";
 import { pickModel, runBrowserAgent } from "./agent.ts";
-import { createBrowserApi } from "./api.ts";
+import { createBrowserApi as createApi, type BrowserApiDeps } from "./api.ts";
 import { AgentRunError, ModelUnavailableError } from "./errors.ts";
 import { type Browser, BrowserError, type PageView } from "./browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
+import { createNotificationLogger, type NotificationLogger } from "./logger.ts";
 import type { Site } from "./sites.ts";
 import { PROMPT_VERSION } from "./tools.ts";
 
 const NOW = Date.parse("2026-12-06T00:00:00Z");
 const CODEX_ENDPOINT = "https://chatgpt.com/backend-api";
 const ANTHROPIC_ENDPOINT = "https://api.anthropic.com";
+const quietLogger = createNotificationLogger({ write() {} });
+const createBrowserApi = (deps: BrowserApiDeps) => createApi({ ...deps, logger: deps.logger ?? quietLogger });
 
 const pages: Partial<Record<Site, PageView>> = {
   slack: {
@@ -588,7 +591,8 @@ describe("サイト別の診断", () => {
     } } });
   });
 
-  const api = (failures: Partial<Record<Site, BrowserError["code"]>>) => createBrowserApi({
+  const api = (failures: Partial<Record<Site, BrowserError["code"]>>, logger?: NotificationLogger) => createBrowserApi({
+    logger,
     fetchNotices: (sites, observeSite) => fetchAllSites(sites, (site) => {
       const failure = failures[site];
       const browser = fakeBrowser().browser;
@@ -635,9 +639,11 @@ describe("サイト別の診断", () => {
   });
 
   it("全サイトが失敗した場合も各サイトの終了理由を保存し、ログに自由文を出さない", async () => {
+    const lines: string[] = [];
+    const logger = createNotificationLogger({ write: (line) => { lines.push(line); } });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      const handle = api({ slack: "browser_timeout", linear: "browser_failed", notion: "browser_unavailable", calendar: "browser_aborted" });
+      const handle = api({ slack: "browser_timeout", linear: "browser_failed", notion: "browser_unavailable", calendar: "browser_aborted" }, logger);
       const response = await handle({ ...request, method: "POST", path: "/fetch", query: {} });
       expect(response.status).toBe(504);
       const runId = (response.body as FetchResponse).runId;
@@ -648,7 +654,18 @@ describe("サイト別の診断", () => {
         "browser_timeout", "browser_failed", "browser_unavailable", "browser_aborted",
       ]);
       expect(JSON.stringify(result)).not.toContain(privateText);
-      expect(warn.mock.calls).toEqual([["[task-notify] 通知の取得に失敗: browser_timeout"]]);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).not.toContain(privateText);
+      expect(JSON.parse(lines[0])).toMatchObject({
+        level: 50, runId, outcome: "failure", error: "browser_timeout",
+        sites: {
+          slack: { failure: "browser_timeout" },
+          linear: { failure: "browser_failed" },
+          notion: { failure: "browser_unavailable" },
+          calendar: { failure: "browser_aborted" },
+        },
+      });
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
     }

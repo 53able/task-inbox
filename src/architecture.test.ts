@@ -142,8 +142,13 @@ describe("依存ルール", () => {
 
   // サーバー内部の層: ルーティング・変換・防御・AI の道具(ブラウザの口の内側)は Node・Vite・ファイル・子プロセスに依存しない。
   // 外側(Node・Vite・子プロセスとの接点)として除くファイルを列挙する。新しいファイルは既定で検査対象になる
-  const SERVER_EDGES = /\/(ego-browser|vite-plugin|api-middleware)\.ts$/;
-  it.each(server.filter(([p]) => !SERVER_EDGES.test(p)))("%s は Node・Vite に依存しない", (_path, text) => {
+  const SERVER_EDGES = new Set([
+    "../server/browser-agent/ego-browser.ts",
+    "../server/browser-agent/logger.ts",
+    "../server/browser-agent/vite-plugin.ts",
+    "../server/http/api-middleware.ts",
+  ]);
+  it.each(server.filter(([p]) => !SERVER_EDGES.has(p)))("%s は Node・Vite に依存しない", (_path, text) => {
     const bad = specifiersOf(stripComments(text)).filter((spec) => spec.startsWith("node:") || spec === "vite" || spec.startsWith("vite/"));
     expect(bad).toEqual([]);
     expect(stripComments(text).match(/\b(process|Buffer|require)\b/)?.[0] ?? null).toBeNull();
