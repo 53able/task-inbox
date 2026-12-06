@@ -4,7 +4,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { BrowserError, type Browser, type PageLink, type PageView } from "./browser.ts";
-import { SITE, type Site, isLoginPage, isPending, nextUrl } from "./sites.ts";
+import { SITE, type Site, isBriefUrl, isLoginPage, isPending, nextUrl, safeUrl } from "./sites.ts";
 
 /** スクリプトを ego-browser に渡して出力を返す。signal で中止したら子プロセスも止める */
 export type EgoRunner = (script: string, signal?: AbortSignal) => Promise<string>;
@@ -118,6 +118,21 @@ await page.waitForFunction((n) => (document.body?.innerText.length ?? 0) >= n, $
 await page.waitForTimeout(2000);
 `;
 
+/**
+ * タスクのリンクを開く(下調べ)。移る先が決まっているサイト(Slack のメッセージのリンクはアプリの画面へ移る)は、
+ * そこへ移るまで待ってから描画を待つ
+ */
+const linkAction = (site: Site, url: string) => {
+  const { waitUrl } = SITE[site];
+  if (!waitUrl) return gotoAction(url);
+  return `
+await page.goto(${JSON.stringify(url)}, { timeout: 30000, waitUntil: "commit" });
+await page.waitForFunction(([src, flags]) => new RegExp(src, flags).test(location.href), [${JSON.stringify(waitUrl.source)}, ${JSON.stringify(waitUrl.flags)}], { timeout: 20000 }).catch(() => {});
+await page.waitForFunction((n) => (document.body?.innerText.length ?? 0) >= n, ${READY_CHARS}, { timeout: 20000 }).catch(() => {});
+await page.waitForTimeout(2000);
+`;
+};
+
 /** 最初の画面を開く。移る先が決まっているサイトは、そこへ移るまで待つ(ログイン画面ならそのまま) */
 const startAction = (site: Site) => {
   const { startUrl, waitUrl } = SITE[site];
@@ -193,9 +208,10 @@ export function createEgoBrowser(run: EgoRunner, opts: { mark?: string; destinat
   let spaceId: number | null = null;
   let site: Site | null = null;
 
-  async function exec(s: Site, action: string, signal?: AbortSignal): Promise<RawView> {
+  /** whole: 通知のパネルではなくページ全体を読む(下調べでタスクのリンクを開くとき) */
+  async function exec(s: Site, action: string, signal?: AbortSignal, whole = false): Promise<RawView> {
     spaceId ??= parseSpaceId(await run(createSpace(mark, `task-notify: ${SITE[s].label} ${randomUUID().slice(0, 8)}`), signal), mark);
-    return parseResult(await run(script(mark, spaceId, action, SITE[s].focusLine, SITE[s].panel?.region), signal), mark);
+    return parseResult(await run(script(mark, spaceId, action, whole ? undefined : SITE[s].focusLine, whole ? undefined : SITE[s].panel?.region), signal), mark);
   }
   const timedOut = (s: Site) => new BrowserError("browser_timeout", `${SITE[s].label} の読み込みが終わりませんでした`);
   /** 読み始めの行が決まっているサイトで見つからなければ、ページ全体を AI に渡さずに失敗にする */
@@ -258,6 +274,15 @@ export function createEgoBrowser(run: EgoRunner, opts: { mark?: string; destinat
       raw = focused(s, raw);
       site = s;
       return view(s, raw);
+    },
+    async openLink(s, url, signal) {
+      site = null;
+      // 呼ぶ側が確かめていても、スクリプトに埋める前にもう一度確かめる(表で決めた形の、そのサイトの https の URL だけ)
+      if (!isBriefUrl(s, url)) throw new BrowserError("browser_failed", "開けないリンクです");
+      const raw = await exec(s, linkAction(s, safeUrl(url)!.href), signal, true);
+      // 着いた先がログイン画面・サイトの外なら、loginRequired として本文を AI に渡さない(isLoginPage が判定する)
+      if (raw.ready === false && !isLoginPage(s, raw.url)) throw timedOut(s);
+      return { site: s, url: raw.url, loginRequired: isLoginPage(s, raw.url), text: raw.text, links: raw.links };
     },
     async read(signal) {
       const s = currentSite();

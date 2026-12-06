@@ -14,12 +14,17 @@ import {
 } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
 import {
+  AI_NOTE_RE,
+  AI_REQUEST_RE,
+  ASSIGN_AI_RE,
   DUE_RE,
   PRIORITY_RE,
+  type TaskKey,
   type Priority,
   type Service,
   isOverdue,
   parseTasks,
+  planAiNote,
   planInsertUnderProject,
   toISODate,
 } from "./tasks";
@@ -88,6 +93,26 @@ class DueWidget extends WidgetType {
       ? this.date
       : `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]})`;
     el.textContent = (this.overdue ? "期限切れ " : this.date === this.today ? "今日 " : "") + label;
+    return el;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
+/** `@ai` の印。ノートがあれば「AI から戻った」、なければ「AI が下調べ待ち」 */
+class AssigneeWidget extends WidgetType {
+  constructor(readonly returned: boolean) {
+    super();
+  }
+  eq(o: AssigneeWidget) {
+    return o.returned === this.returned;
+  }
+  toDOM() {
+    const el = document.createElement("span");
+    el.className = "cm-badge cm-ai" + (this.returned ? " is-returned" : "");
+    el.textContent = this.returned ? "AI → 人" : "AI 下調べ待ち";
+    el.title = this.returned ? "AI の下調べが終わり、判断が人に戻っています(AI: の行を消すともう一度下調べします)" : "「AI に下調べ」で、このタスクのリンクを AI が読みます";
     return el;
   }
   ignoreEvent() {
@@ -184,6 +209,17 @@ function buildDecorations(view: EditorView, today: string): DecorationSet {
           Decoration.replace({ widget: new DueWidget(d[2], isOverdue(t, today), today) }).range(s, s + d[0].length - d[1].length),
         );
       }
+      const a = ASSIGN_AI_RE.exec(rest);
+      if (a) {
+        const s = head.from + 6 + a.index + a[1].length;
+        decos.push(Decoration.replace({ widget: new AssigneeWidget(t.aiNotes.length > 0) }).range(s, s + a[0].length - a[1].length));
+      }
+    }
+    // AI の引き継ぎノートの行は、人が書いた本文と見分けられるようにする
+    for (let n = t.line + 1; n <= t.lastLine; n++) {
+      const line = doc.line(n);
+      if (AI_NOTE_RE.test(line.text)) decos.push(Decoration.line({ class: "cm-ai-note" }).range(line.from));
+      else if (AI_REQUEST_RE.test(line.text)) decos.push(Decoration.line({ class: "cm-ai-request" }).range(line.from));
     }
 
     for (const l of t.links) {
@@ -288,6 +324,17 @@ export function insertUnderProject(view: EditorView, project: string, block: str
   const plan = planInsertUnderProject(view.state.doc.toString(), project, block);
   view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input.notification" });
   return plan.line;
+}
+
+/**
+ * AI の引き継ぎノートを書き足す。エディタの1回の変更として入れるので、⌘/Ctrl+Z で取り消せる(確認は挟まない)。
+ * 書いている間にタスクが書き換わって見つからなければ書かずに false を返す
+ */
+export function appendAiNote(view: EditorView, key: TaskKey, lines: readonly string[]): boolean {
+  const plan = planAiNote(view.state.doc.toString(), key, lines);
+  if (!plan) return false;
+  view.dispatch({ changes: { from: plan.from, insert: plan.insert }, userEvent: "input.ai" });
+  return true;
 }
 
 /** 通知ユースケースから見たタスク文書(TaskDocument)を、このエディタで実装する */

@@ -1,10 +1,10 @@
 // AI が報告した通知を、検証してから通知一覧の形(Notice)にする。AI の出力はページ由来の文字列を含むので信用しない。
 
-import type { Notice } from "../../src/notifications/notice.ts";
+import { type Notice, readSuggestion } from "../../src/notifications/notice.ts";
 import type { NoticeExclusion } from "../../src/browser-fetch-contract.ts";
 import { calendarExclusion } from "./calendar-window.ts";
 import { SITE, type Site, isAllowedUrl, isSite, safeUrl } from "./sites.ts";
-import { replaceInvisible } from "./text.ts";
+import { URL_LIKE_RE, replaceInvisible } from "./text.ts";
 
 export interface ReportedNotice {
   site: Site;
@@ -13,17 +13,17 @@ export interface ReportedNotice {
   url?: string;
   calendarStart?: string;
   calendarEnd?: string;
+  /** AI の提案: 自分の対応が要るか(task)、知らせだけか(info)。AI の出力なので検査してから使う */
+  suggestion?: string;
+  /** 対応が要るときの優先度(high・mid・low) */
+  priority?: string;
 }
 
 const MAX_NOTICES = 30;
 const MAX_TITLE = 120;
 const MAX_DETAIL = 200;
 
-/** 本文中の URL。タスクにしたときリンクとして開けてしまうので、件名・要点からは除く(リンクは url だけで渡す) */
-// 単語の境界は求めない(「xhttps://…」も、タスク側のリンク抽出 src/tasks.ts の URL_RE は拾うため)
-const URL_LIKE_RE = /(?:https?|ftp|javascript|data|file|vbscript):\/*\S*|www\.\S+/gi;
-
-/** 見えない文字・URL を除き、空白をまとめ、長すぎる分を切る */
+/** 見えない文字・URL を除き、空白をまとめ、長すぎる分を切る。URL はタスクにしたときリンクとして開けてしまうので除く(リンクは url だけで渡す) */
 function clean(s: unknown, max: number): string {
   const t = replaceInvisible(typeof s === "string" ? s : "").replace(URL_LIKE_RE, " ").replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
@@ -95,6 +95,7 @@ export function reportedToNotices(items: readonly ReportedNotice[], opts: ToNoti
       opts.onExclude?.(item.site, "duplicate");
       continue;
     }
+    const suggestion = readSuggestion({ action: item.suggestion, priority: item.priority });
     out.set(id, {
       id,
       source: item.site,
@@ -102,6 +103,7 @@ export function reportedToNotices(items: readonly ReportedNotice[], opts: ToNoti
       detail: detail || SITE[item.site].defaultDetail,
       url,
       receivedAt: opts.now,
+      ...(suggestion ? { suggestion } : {}),
     });
   }
   return [...out.values()];

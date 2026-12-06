@@ -108,7 +108,7 @@ export type BrowserErrorCode = "browser_unavailable" | "browser_timeout" | "brow
 export type AgentRunErrorCode = "no_report" | "too_many_steps" | "timeout" | "model_failed";
 
 /** 取得の失敗としてサーバー(server/browser-agent/api.ts)が返すエラー名 */
-export type FetchFailureCode = BrowserErrorCode | AgentRunErrorCode | "model_unavailable" | "internal_error";
+export type FetchFailureCode = BrowserErrorCode | AgentRunErrorCode | "model_unavailable" | "playbook_unreadable" | "internal_error";
 
 /**
  * 画面が受け取りうるエラー名。
@@ -129,3 +129,25 @@ export type FetchErrorCode =
   | "body_not_accepted"
   | "unavailable"
   | "unknown";
+
+// ---- 下調べ(POST /api/browser/brief?url=…): AI に振ったタスクのリンクを読み、引き継ぎノートを返す ----
+
+/** 理由を書いて止まる場合。失敗ではなく、人に判断を戻す正常な結果 */
+export type BriefStopReason =
+  /** 下調べに使えるリンクではない(対応サイトの https の URL ではない) */
+  | "unsupported_link"
+  /** ログイン画面になった(または対象の画面に着かなかった) */
+  | "login_required"
+  /** ページに読める本文がなかった */
+  | "empty_page"
+  /** AI が要点を返さなかった */
+  | "no_summary";
+
+export type BriefResult =
+  | { status: "noted"; lines: string[] }
+  | { status: "stopped"; reason: BriefStopReason };
+
+export type BriefResponse = BriefResult & { runId: string };
+
+/** 下調べの失敗としてサーバーが返すエラー名(取得と共通のもの + 同時実行) */
+export type BriefErrorCode = BrowserErrorCode | "timeout" | "model_failed" | "model_unavailable" | "invalid_model" | "invalid_request" | "busy" | "playbook_unreadable" | "internal_error";

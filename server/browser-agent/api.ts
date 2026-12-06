@@ -1,10 +1,11 @@
 // ブラウザ向けの API(/api/browser/*)。「通知を取得」を受けて1回分の読み取りを走らせ、結果を返す。HTTP サーバーの種類に依存しない。
 
-import type { FetchDiagnostic, FetchErrorCode, FetchFailureCode, FetchResponse, ModelListResponse, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
+import type { BriefErrorCode, BriefResponse, BriefResult, FetchDiagnostic, FetchErrorCode, FetchFailureCode, FetchResponse, ModelListResponse, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import { type ApiRequest, type ApiResponse, guard, json } from "../http/local-guard.ts";
 import { BrowserError } from "./browser.ts";
 import { copySiteDiagnostic, emptyAiDiagnostic } from "./diagnostics.ts";
-import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { AgentRunError, type FetchResult, ModelUnavailableError, PlaybookUnreadableError } from "./errors.ts";
+import { MAX_REQUEST_CHARS } from "./brief.ts";
 import { isModelName } from "./models.ts";
 import { createNotificationLogger, reportNotificationLogFailure, type NotificationLogger } from "./logger.ts";
 import { SITES, type Site, parseSiteList } from "./sites.ts";
@@ -29,6 +30,11 @@ export interface BrowserApiDeps {
    * model は画面で選んだモデル(「provider/id」)。undefined ならサーバーの既定に従う
    */
   fetchNotices: (sites: readonly Site[], observeSite: ObserveSite, model: string | undefined) => Promise<FetchResult>;
+  /**
+   * 下調べの1回分(ブラウザとモデルの用意を含む)。url はタスクに書かれたリンク(検査は実装側の siteOfLink)。
+   * なければ下調べを使えない(not_found)
+   */
+  briefTask?: (url: string, model: string | undefined, request: string | undefined) => Promise<BriefResult>;
   /** 画面で選べるモデルの一覧。なければ一覧を出せない(model_unavailable) */
   listModels?: () => Promise<ModelListResponse>;
 }
@@ -36,6 +42,7 @@ export interface BrowserApiDeps {
 const STATUS: Record<FetchFailureCode, number> = {
   browser_unavailable: 503,
   model_unavailable: 503,
+  playbook_unreadable: 500,
   browser_timeout: 504,
   browser_aborted: 504,
   timeout: 504,
@@ -52,6 +59,7 @@ function errorName(err: unknown): FetchFailureCode {
     if (typeof code === "string" && Object.hasOwn(STATUS, code)) return code;
   }
   if (err instanceof ModelUnavailableError) return "model_unavailable";
+  if (err instanceof PlaybookUnreadableError) return "playbook_unreadable";
   return "internal_error";
 }
 
@@ -90,11 +98,25 @@ function logFetch(logger: NotificationLogger, diagnostic: FetchDiagnostic): void
   }
 }
 
+/** 下調べのログ。URL・ページの本文・ノートは出さない(実行 ID・時間・決まった成否と理由のコードだけ) */
+function logBrief(logger: NotificationLogger, entry: { runId: string; durationMs: number; result?: BriefResult; error?: FetchFailureCode }): void {
+  const { runId, durationMs, result, error } = entry;
+  const outcome = error ? "failure" : result!.status;
+  const reason = result?.status === "stopped" ? result.reason : undefined;
+  try {
+    logger[error ? "error" : "info"]({ event: "task_brief_completed", runId, durationMs, outcome, reason, error });
+  } catch {
+    reportNotificationLogFailure();
+  }
+}
+
 export function createBrowserApi(deps: BrowserApiDeps) {
   const history = new Map<string, FetchDiagnostic>();
   const logger = deps.logger ?? createNotificationLogger();
   /** 同時に押されても読み取りは1回だけ(ブラウザのタブを取り合わない) */
   let running: RunningFetch | null = null;
+  /** 下調べは同時に1件だけ(ブラウザのタブを取り合わない。押した順に画面が1件ずつ呼ぶ) */
+  let briefing = false;
 
   async function execute(sites: readonly Site[], model: string | undefined, requestCount: () => number): Promise<ApiResponse> {
     const runId = crypto.randomUUID();
@@ -156,6 +178,8 @@ export function createBrowserApi(deps: BrowserApiDeps) {
     if (model !== undefined && !isModelName(model)) return json(400, { error: "invalid_model" satisfies FetchErrorCode });
     // 取得中に同じサイト・同じモデルで押されたら実行中の結果を返す。違えば断る(違う条件の結果を返さない)
     const key = `${sites.join(",")}|${model ?? ""}`;
+    // 下調べの実行中は取得しない(ego lite の作業スペースを同時に動かさない)
+    if (briefing) return json(409, { error: "busy" satisfies FetchErrorCode });
     if (running) {
       if (running.key !== key) return json(409, { error: "busy" satisfies FetchErrorCode });
       running.requestCount++;
@@ -170,12 +194,41 @@ export function createBrowserApi(deps: BrowserApiDeps) {
     return run.response;
   }
 
+  /** 下調べ: ?url=…(タスクのリンク)・?model=provider/id(画面で選んだもの)・?request=…(タスクの `依頼:` 行。任意) */
+  async function brief(req: ApiRequest): Promise<ApiResponse> {
+    if (!deps.briefTask) return json(404, { error: "not_found" satisfies FetchErrorCode });
+    const url = req.query.url ?? "";
+    const model = req.query.model || undefined;
+    if (model !== undefined && !isModelName(model)) return json(400, { error: "invalid_model" satisfies BriefErrorCode });
+    // 依頼は利用者の文章。長すぎるものは切らずに断る(黙って途中で切った依頼で書かせない)
+    const request = req.query.request || undefined;
+    if (request !== undefined && request.length > MAX_REQUEST_CHARS) return json(400, { error: "invalid_request" satisfies BriefErrorCode });
+    // 取得の実行中・別の下調べの実行中は断る(ego lite の作業スペースを同時に動かさない)
+    if (briefing || running) return json(409, { error: "busy" satisfies BriefErrorCode });
+    briefing = true;
+    const runId = crypto.randomUUID();
+    const startedAt = performance.now();
+    try {
+      const result = await deps.briefTask(url, model, request);
+      logBrief(logger, { runId, durationMs: Math.round(performance.now() - startedAt), result });
+      return json(200, { ...result, runId } satisfies BriefResponse);
+    } catch (err) {
+      const error = errorName(err);
+      logBrief(logger, { runId, durationMs: Math.round(performance.now() - startedAt), error });
+      return json(STATUS[error], { error, runId });
+    } finally {
+      briefing = false;
+    }
+  }
+
   return async function handle(req: ApiRequest): Promise<ApiResponse> {
     const denied = guard(req);
     if (denied) return denied;
     switch (`${req.method} ${req.path}`) {
       case "POST /fetch":
         return fetchOnce(req);
+      case "POST /brief":
+        return brief(req);
       case "GET /models": {
         if (!deps.listModels) return json(503, { error: "model_unavailable" satisfies FetchErrorCode });
         try {

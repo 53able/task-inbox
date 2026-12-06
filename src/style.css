@@ -207,6 +207,18 @@ button {
 .notice.is-done {
   opacity: 0.55;
 }
+.notice-suggest {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 8px;
+  border: 1px solid currentColor;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.notice-suggest.is-task { color: var(--mid); }
+.notice-suggest.is-task.is-high { color: var(--high); }
+.notice-suggest.is-task.is-low { color: var(--low); }
 .notice-meta {
   display: flex;
   justify-content: space-between;
@@ -396,6 +408,16 @@ button {
 .cm-prio-low { color: var(--low); border-color: currentColor; }
 .cm-due.is-today { color: var(--today); border-color: currentColor; }
 .cm-due.is-overdue { color: #fff; background: var(--high); border-color: var(--high); }
+
+.cm-ai { color: var(--claude); border-color: currentColor; }
+.cm-ai.is-returned { color: var(--accent); }
+.editor .cm-ai-note {
+  color: var(--ink);
+  font-style: italic;
+}
+.editor .cm-ai-request {
+  color: var(--claude);
+}
 
 .cm-chip {
   display: inline-flex;

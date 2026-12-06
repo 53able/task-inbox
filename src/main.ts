@@ -8,7 +8,7 @@ import { combineNotificationSources } from "./adapters/combined-notification-sou
 import { type DemoNotificationSource, createDemoNotificationSource } from "./adapters/demo-notification-source";
 import { type BrowserNotificationSource, createBrowserNoticesApi, createBrowserNotificationSource } from "./adapters/browser-notification-source";
 import { createPiUpdateApi } from "./adapters/pi-update-api";
-import { createEditor, createTaskDocument } from "./editor";
+import { appendAiNote, createEditor, createTaskDocument } from "./editor";
 import { convertNoticeToTask } from "./notifications/convert";
 import { NotificationInbox } from "./notifications/inbox";
 import type { Notice } from "./notifications/notice";
@@ -19,6 +19,7 @@ import { INBOX_PROJECT, type Task, expandRelativeDates, isOverdue, parseTasks, t
 import { type Calendar, createCalendar } from "./ui/calendar";
 import { $ } from "./ui/dom";
 import { createNoticesPane, type NoticesPane } from "./ui/notices-pane";
+import { createBriefControl } from "./ui/brief-control";
 import { createFetchControl } from "./ui/fetch-control";
 import { createModelPicker } from "./ui/model-picker";
 import { createPiUpdateControl } from "./ui/pi-update-control";
@@ -166,6 +167,22 @@ function boot(): void {
       blocked: () => modelPicker.problem(),
       // 取得の後は一覧を読み直す(ログインの状態が変わっていることがある)
       onSettled: () => void modelPicker.reload(),
+    },
+  );
+  // 人と AI の作業台: @ai を付けたタスクのリンクを AI が読み、AI: 行を書き足す。モデルは通知の取得と同じものを使う
+  createBriefControl(
+    { button: $("#brief-tasks") as HTMLButtonElement, status: $("#brief-status") },
+    {
+      tasks: () => tasks,
+      brief: browserApi.brief,
+      model: () => modelPicker.selected(),
+      blocked: () => modelPicker.problem(),
+      write: (key, lines) => {
+        const ok = appendAiNote(view, key, lines);
+        // 書き足したノートはすぐ保存する(直後に閉じても失わない)
+        if (ok) flushDocSave();
+        return ok;
+      },
     },
   );
   // Pi の更新(pi 本体・拡張)。通知の取得とは独立に動く(取得は同梱の Pi を使い、PATH の pi を使わない)

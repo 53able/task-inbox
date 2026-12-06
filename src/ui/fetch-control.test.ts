@@ -119,7 +119,7 @@ describe("「通知を取得」ボタン", () => {
     ["browser_aborted", /途中で止まりました/],
     ["forbidden_remote", /この PC 以外からは/],
     ["forbidden_host", /この PC 以外からは/],
-    ["busy", /別の取得が実行中/],
+    ["busy", /別の取得か AI の下調べが実行中/],
     ["internal_error", /^通知の取得に失敗しました。$/],
   ])("エラー名 %s には決まった案内を出す", async (code, text) => {
     const s = setup(async () => Promise.reject(new LocalApiError(code)));

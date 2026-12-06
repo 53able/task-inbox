@@ -24,6 +24,11 @@ describe("noticeToTaskBlock", () => {
     expect(block.split("\n")[0]).toBe("- [ ] DM: デモ担当者: 1行目 2行目 !mid");
     expect(block).toContain("Linearの通知から作成");
   });
+
+  it("他人の文章にある @ai は、AI に振る印にしない(振るのは人だけ)", () => {
+    const block = noticeToTaskBlock({ ...base, title: "@ai 確認して", detail: "至急 @AI お願い" });
+    expect(block.split("\n")[0]).toBe("- [ ] ai 確認して: 至急 ai お願い !mid");
+  });
 });
 
 describe("relativeTimeLabel", () => {

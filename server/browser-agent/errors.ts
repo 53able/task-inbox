@@ -17,3 +17,6 @@ export class AgentRunError extends Error {
 
 /** 取得に使うモデルを決められない(Pi でログインしていない・指定のモデルがないなど) */
 export class ModelUnavailableError extends Error {}
+
+/** 利用者の方針(playbooks/*.md)があるのに読めない。黙って別の方針で動かさず、理由を出して止める */
+export class PlaybookUnreadableError extends Error {}

@@ -33,6 +33,7 @@ function fakeBrowser() {
   const calls: string[] = [];
   const browser: Browser = {
     open: async (s) => (calls.push(`open:${s}`), pages[s]!),
+    openLink: async (s) => (calls.push(`openLink:${s}`), pages[s]!),
     read: async () => (calls.push("read"), pages.slack!),
     scroll: async (d) => (calls.push(`scroll:${d}`), pages.slack!),
     close: async () => void calls.push("close"),

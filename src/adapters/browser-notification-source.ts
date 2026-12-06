@@ -1,8 +1,8 @@
 // 通知元: ローカルサーバーが ego lite のブラウザを AI に読ませて取った Slack・Google カレンダー・Linear・Notion の通知。
 // 自動では取りに行かず、fetchNow()(「通知を取得」ボタン)のときだけ取得する。
 
-import type { FetchDiagnostic, FetchResponse, FetchResult, ModelListResponse } from "../browser-fetch-contract";
-import { NOTICE_SOURCES, type Notice, type NoticeSource } from "../notifications/notice";
+import type { BriefResponse, FetchDiagnostic, FetchResponse, FetchResult, ModelListResponse } from "../browser-fetch-contract";
+import { NOTICE_SOURCES, readSuggestion, type Notice, type NoticeSource } from "../notifications/notice";
 import type { NotificationSource } from "../notifications/ports";
 import { type Fetch, createLocalApiCaller } from "./local-api";
 
@@ -25,9 +25,23 @@ export function createBrowserNoticesApi(fetchImpl?: Fetch) {
     fetch: (sites: readonly NoticeSource[], model?: string) =>
       call<FetchResponse>("POST", `/fetch?sites=${encodeURIComponent(sites.join(","))}${model ? `&model=${encodeURIComponent(model)}` : ""}`),
     models: () => call<ModelListResponse>("GET", "/models"),
+    /** 下調べ: タスクのリンクを1件読ませ、引き継ぎノートを受け取る。リンクもクエリで渡す(本文は使わない) */
+    brief: (url: string, model?: string, request?: string) =>
+      call<BriefResponse>(
+        "POST",
+        `/brief?url=${encodeURIComponent(url)}${model ? `&model=${encodeURIComponent(model)}` : ""}${request ? `&request=${encodeURIComponent(request)}` : ""}`,
+      ),
     diagnose: (runId: string) => call<FetchDiagnostic>("GET", `/diagnostics?runId=${encodeURIComponent(runId)}`),
   };
 }
+
+/** 受け取った通知の形を確かめ、決まった項目だけを写す(提案は形が正しいときだけ残し、正しくなくても通知は捨てない) */
+const toNotice = (n: unknown): Notice | null => {
+  if (!isNotice(n)) return null;
+  const suggestion = readSuggestion((n as { suggestion?: unknown }).suggestion);
+  const { id, source, title, detail, url, receivedAt } = n;
+  return { id, source, title, detail, url, receivedAt, ...(suggestion ? { suggestion } : {}) };
+};
 
 const isNotice = (n: unknown): n is Notice => {
   const o = n as Record<string, unknown> | null;
@@ -62,7 +76,7 @@ export function createBrowserNotificationSource(api: BrowserNoticesApi, isListed
       const result = await api.fetch(sites, model);
       const { runId, sites: status } = result;
       if (started !== generation) return { runId, notices: [], sites: status, discarded: true };
-      const notices = Array.isArray(result.notices) ? result.notices.filter(isNotice) : [];
+      const notices = Array.isArray(result.notices) ? result.notices.map(toNotice).filter((x): x is Notice => x !== null) : [];
       const addedCounts: BrowserFetchResult["addedCounts"] = {};
       // 一覧は先頭に足していくので、報告の先頭が一番上に来るよう後ろから渡す
       for (const n of [...notices].reverse()) {
