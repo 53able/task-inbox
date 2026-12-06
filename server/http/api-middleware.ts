@@ -5,7 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import type { ApiRequest, ApiResponse } from "./local-guard.ts";
 
-function send(res: ServerResponse, out: ApiResponse): void {
+export function send(res: ServerResponse, out: ApiResponse): void {
   res.statusCode = out.status;
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("Content-Type", "application/json; charset=utf-8");

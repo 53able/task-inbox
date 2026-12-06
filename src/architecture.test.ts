@@ -155,7 +155,10 @@ describe("依存ルール", () => {
     "../server/browser-agent/ego-browser.ts",
     "../server/browser-agent/logger.ts",
     "../server/browser-agent/vite-plugin.ts",
+    "../server/cli.ts",
+    "../server/cli-args.ts",
     "../server/http/api-middleware.ts",
+    "../server/http/app-server.ts",
     "../server/pi-update/pi-cli.ts",
     "../server/pi-update/vite-plugin.ts",
   ]);
@@ -166,7 +169,7 @@ describe("依存ルール", () => {
   });
 
   // サーバー内部の部品: 共通部品(http)は通知の取得(browser-agent)と Pi の更新(pi-update)を知らない。
-  // 通知の取得と Pi の更新は別の理由で変わるので、互いを読み込まない(組み立ては vite.config.ts)
+  // 通知の取得と Pi の更新は別の理由で変わるので、互いを読み込まない(組み立ては vite.config.ts と server/cli.ts)
   const serverArea = (resolved: string) => resolved.match(/^\.\.\/server\/([^/]+)\//)?.[1] ?? null;
   const OTHER_AREAS: Record<string, string[]> = { http: ["browser-agent", "pi-update"], "browser-agent": ["pi-update"], "pi-update": ["browser-agent"] };
 
