@@ -1,17 +1,17 @@
-// 依存ルールの検査: 内側(タスク記法・通知のユースケース)は、外側(DOM・CodeMirror・描画・通知元の実装・保存・通信)に依存しない。
+// 依存ルールの検査: 内側(タスク記法・下調べと通知のユースケース)は、外側(DOM・CodeMirror・描画・通知元の実装・保存・通信)に依存しない。
 // ソースは Vite の import.meta.glob で文字列として読む(Node の型をアプリに持ち込まないため)。
 // 型レベルの DOM 依存(KeyboardEvent 型など)は tsconfig の lib に DOM があるため、この検査では止められない。
 
 import { describe, expect, it } from "vitest";
 
 const sources = {
-  ...import.meta.glob<string>("./tasks.ts", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob<string>("./{tasks,briefs}.ts", { query: "?raw", import: "default", eager: true }),
   ...import.meta.glob<string>("./notifications/**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }),
 };
 const INNER = Object.entries(sources).filter(([path]) => !/\.test\.tsx?$/.test(path));
 
 /** 内側から import してよいのは内側のファイルだけ(許可リスト)。パスは src からの相対 */
-const ALLOWED = (resolved: string) => resolved === "tasks" || resolved.startsWith("notifications/");
+const ALLOWED = (resolved: string) => resolved === "tasks" || resolved === "briefs" || resolved.startsWith("notifications/");
 
 /** import / export ... from / import() の指定子をすべて拾う */
 const specifiersOf = (text: string) =>
@@ -56,6 +56,7 @@ describe("依存ルール", () => {
     expect(INNER.map(([path]) => path)).toEqual(
       expect.arrayContaining([
         "./tasks.ts",
+        "./briefs.ts",
         "./notifications/notice.ts",
         "./notifications/inbox.ts",
         "./notifications/convert.ts",
@@ -185,16 +186,21 @@ describe("依存ルール", () => {
     expect(OTHER_AREAS[serverArea(resolve("../server/pi-update/api.ts", "./x") ?? "") ?? ""]).toContain(serverArea(resolve("../server/pi-update/api.ts", "../browser-agent/logger.ts") ?? ""));
   });
 
-  // AI に渡す道具は読むことしかできない: ブラウザの口に、クリック・入力・任意の URL・スクリプト実行を足さない
+  // AI に渡す道具は読むことしかできない: ブラウザの口に、クリック・入力・任意の URL・スクリプト実行を足さない。
+  // openLink は下調べ用で、コードがタスクのリンク(そのサイトの https の URL)を開いて読むだけ。AI には渡さない
   it("ブラウザの口と AI の道具は、読み取り以外の操作を持たない", () => {
     const port = server.find(([p]) => p.endsWith("/browser-agent/browser.ts"))?.[1] ?? "";
     const body = stripComments(port).match(/export interface Browser \{([\s\S]*?)\n\}/)?.[1] ?? "";
     // メソッド形式(name(…)・name?(…))もプロパティ形式(name: …)も数える
     const methods = [...body.matchAll(/^\s{2}(?:readonly\s+)?(\w+)\??\s*[(:]/gm)].map((m) => m[1]).sort();
-    expect(methods).toEqual(["close", "open", "read", "scroll"]);
+    expect(methods).toEqual(["close", "open", "openLink", "read", "scroll"]);
     const tools = server.find(([p]) => p.endsWith("/browser-agent/tools.ts"))?.[1] ?? "";
     const names = [...stripComments(tools).matchAll(/name: "(\w+)"/g)].map((m) => m[1]).sort();
     expect(names).toEqual(["open_site", "read_page", "report_notices", "scroll"]);
+    // 下調べの AI は道具を持たない(ページはコードが開いて読み、AI は要点を書くだけ)
+    const brief = stripComments(server.find(([p]) => p.endsWith("/browser-agent/brief.ts"))?.[1] ?? "");
+    expect(brief).toMatch(/tools: \[\]/);
+    expect(brief).not.toMatch(/name: "/);
   });
 
   it("src の外への相対パスを src の外として解決する(境界検査の反証)", () => {

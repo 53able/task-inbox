@@ -4,7 +4,7 @@ import { type Notice, readSuggestion } from "../../src/notifications/notice.ts";
 import type { NoticeExclusion } from "../../src/browser-fetch-contract.ts";
 import { calendarExclusion } from "./calendar-window.ts";
 import { SITE, type Site, isAllowedUrl, isSite, safeUrl } from "./sites.ts";
-import { replaceInvisible } from "./text.ts";
+import { URL_LIKE_RE, replaceInvisible } from "./text.ts";
 
 export interface ReportedNotice {
   site: Site;
@@ -23,11 +23,7 @@ const MAX_NOTICES = 30;
 const MAX_TITLE = 120;
 const MAX_DETAIL = 200;
 
-/** 本文中の URL。タスクにしたときリンクとして開けてしまうので、件名・要点からは除く(リンクは url だけで渡す) */
-// 単語の境界は求めない(「xhttps://…」も、タスク側のリンク抽出 src/tasks.ts の URL_RE は拾うため)
-const URL_LIKE_RE = /(?:https?|ftp|javascript|data|file|vbscript):\/*\S*|www\.\S+/gi;
-
-/** 見えない文字・URL を除き、空白をまとめ、長すぎる分を切る */
+/** 見えない文字・URL を除き、空白をまとめ、長すぎる分を切る。URL はタスクにしたときリンクとして開けてしまうので除く(リンクは url だけで渡す) */
 function clean(s: unknown, max: number): string {
   const t = replaceInvisible(typeof s === "string" ? s : "").replace(URL_LIKE_RE, " ").replace(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;

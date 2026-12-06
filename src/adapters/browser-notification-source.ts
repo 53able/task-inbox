@@ -1,7 +1,7 @@
 // 通知元: ローカルサーバーが ego lite のブラウザを AI に読ませて取った Slack・Google カレンダー・Linear・Notion の通知。
 // 自動では取りに行かず、fetchNow()(「通知を取得」ボタン)のときだけ取得する。
 
-import type { FetchDiagnostic, FetchResponse, FetchResult, ModelListResponse } from "../browser-fetch-contract";
+import type { BriefResponse, FetchDiagnostic, FetchResponse, FetchResult, ModelListResponse } from "../browser-fetch-contract";
 import { NOTICE_SOURCES, readSuggestion, type Notice, type NoticeSource } from "../notifications/notice";
 import type { NotificationSource } from "../notifications/ports";
 import { type Fetch, createLocalApiCaller } from "./local-api";
@@ -25,6 +25,12 @@ export function createBrowserNoticesApi(fetchImpl?: Fetch) {
     fetch: (sites: readonly NoticeSource[], model?: string) =>
       call<FetchResponse>("POST", `/fetch?sites=${encodeURIComponent(sites.join(","))}${model ? `&model=${encodeURIComponent(model)}` : ""}`),
     models: () => call<ModelListResponse>("GET", "/models"),
+    /** 下調べ: タスクのリンクを1件読ませ、引き継ぎノートを受け取る。リンクもクエリで渡す(本文は使わない) */
+    brief: (url: string, model?: string, request?: string) =>
+      call<BriefResponse>(
+        "POST",
+        `/brief?url=${encodeURIComponent(url)}${model ? `&model=${encodeURIComponent(model)}` : ""}${request ? `&request=${encodeURIComponent(request)}` : ""}`,
+      ),
     diagnose: (runId: string) => call<FetchDiagnostic>("GET", `/diagnostics?runId=${encodeURIComponent(runId)}`),
   };
 }

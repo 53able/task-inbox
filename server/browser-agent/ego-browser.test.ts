@@ -307,4 +307,42 @@ describe("前に着いた通知の画面", () => {
     await createEgoBrowser(f.run, { mark: MARK, destinations }).open("calendar");
     expect(destinations.size).toBe(0);
   });
+
+  describe("下調べでタスクのリンクを開く", () => {
+    it("リンクを開き、通知のパネルや読み始めの行を使わずにページ全体を読む", async () => {
+      const url = "https://app.notion.com/demo/Spec-0123456789abcdef0123456789abcdef";
+      const f = fakeRunner([url]);
+      const v = await f.browser().openLink("notion", url);
+      expect(v).toMatchObject({ site: "notion", url, loginRequired: false, text: "page" });
+      const script = f.scripts.at(-1)!;
+      expect(script).toContain(`page.goto(${JSON.stringify(url)}`);
+      expect(script).toContain("const focus = null");
+      expect(script).not.toContain("通知の一覧を開く");
+    });
+
+    it("Slack のメッセージのリンクは、アプリの画面へ移るのを待つ", async () => {
+      const url = "https://demo.slack.com/archives/C0123ABCD/p1700000000123456";
+      const f = fakeRunner(["https://app.slack.com/client/T0123ABCD/C0123ABCD"]);
+      expect(await f.browser().openLink("slack", url)).toMatchObject({ loginRequired: false });
+      expect(f.scripts.at(-1)).toContain("app\\\\.slack\\\\.com");
+    });
+
+    it("表で決めた形でないリンクは、スクリプトを動かさずに断る", async () => {
+      const f = fakeRunner([]);
+      await expect(f.browser().openLink("linear", "https://linear.app/logout")).rejects.toMatchObject({ code: "browser_failed" });
+      await expect(f.browser().openLink("slack", 'https://app.slack.com/client/T1"); evil(); ("')).rejects.toMatchObject({ code: "browser_failed" });
+      expect(f.scripts).toEqual([]);
+    });
+
+    it("着いた先がサイトの外・ログイン画面なら loginRequired にする", async () => {
+      const f = fakeRunner(["https://accounts.google.com/v3/signin"]);
+      expect(await f.browser().openLink("calendar", "https://calendar.google.com/calendar/event?eid=abc")).toMatchObject({ loginRequired: true });
+    });
+
+    it("ログイン済みのまま描画されなければ時間切れにする", async () => {
+      const url = "https://linear.app/demo/issue/ABC-1";
+      const f = fakeRunner([url], { ready: () => false });
+      await expect(f.browser().openLink("linear", url)).rejects.toMatchObject({ code: "browser_timeout" });
+    });
+  });
 });

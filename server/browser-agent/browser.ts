@@ -25,6 +25,11 @@ export interface PageView {
 export interface Browser {
   /** 決まったページを開く。signal で中止できる(時間切れのとき) */
   open(site: Site, signal?: AbortSignal): Promise<PageView>;
+  /**
+   * タスクに書かれたリンク(そのサイトの https の URL)を開いて読む。下調べで使う。
+   * URL は呼ぶ側が isAllowedUrl で確かめたもの。実装も確かめ直す。読み直し・スクロールの対象にはしない
+   */
+  openLink(site: Site, url: string, signal?: AbortSignal): Promise<PageView>;
   /** いまのページを読み直す */
   read(signal?: AbortSignal): Promise<PageView>;
   scroll(direction: "down" | "up", signal?: AbortSignal): Promise<PageView>;

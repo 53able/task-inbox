@@ -23,7 +23,7 @@ const MESSAGES: Record<FetchErrorCode, string> = {
   unavailable: "この起動方法では通知を取得できません。pnpm dev または pnpm preview で起動してください。",
   no_sites: "取得するサイトを選んでください。",
   invalid_model: "選んだモデルの名前が正しくありません。モデルを選び直してください。",
-  busy: "別の取得が実行中です。終わってからもう一度試してください。",
+  busy: "別の取得か AI の下調べが実行中です。終わってからもう一度試してください。",
   forbidden_remote: "この PC 以外からは通知を取得できません。この PC のブラウザで localhost を開いてください。",
   forbidden_host: "この PC 以外からは通知を取得できません。この PC のブラウザで localhost を開いてください。",
   // 以下は画面の不具合や想定外の応答で、利用者にできることがないので一般の文言にする
