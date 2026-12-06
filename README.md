@@ -33,6 +33,25 @@ pnpm build
   https://…   ← Slack / Linear / Notion / Claude を判定してチップ表示
 ```
 
+## リリース
+
+main に push すると GitHub Actions（`.github/workflows/release.yml`）がテストとビルドを実行し、成功したら [semantic-release](https://semantic-release.gitbook.io/) が次の版を決めて Git タグ（`v1.2.3`）と GitHub Release（リリースノート付き）を作る。npm には公開しない。プルリクエストではテストとビルドだけを実行する。
+
+版はコミットメッセージ（Conventional Commits）で決まる。main に入るコミットのメッセージをこの形式にする。squash マージでは、マージ時のコミットメッセージ（GitHub の既定では、コミットが 1 つの PR はそのコミットのメッセージ、2 つ以上なら PR タイトル）が対象になる。PR タイトルに揃えたい場合は、リポジトリ設定の「Default commit message」を「Pull request title」にする。
+
+| コミット | 版の上がり方 |
+|---|---|
+| `fix: …` `perf: …` | patch（1.2.3 → 1.2.4） |
+| `feat: …` | minor（1.2.3 → 1.3.0） |
+| 本文に `BREAKING CHANGE: …` を含む、または `feat!: …` | major（1.2.3 → 2.0.0） |
+| `docs:` `chore:` `refactor:` `test:` など | リリースしない |
+
+注意:
+
+- 前回の版は Git タグから判断する。タグが 1 つもない状態で最初にリリースすると `v1.0.0` になる。`0.x` から始める場合は、先に現在のコミットへ `v0.1.0` のタグを付けて push しておく
+- `package.json` の `version` は更新しない（リポジトリへ書き戻さない）。版の正はタグと GitHub Release
+- main に push できる人はリリースもできる。main はブランチ保護で直接 push を禁止しておく
+
 ## Slack・Google カレンダー・Linear・Notion の通知を取得する
 
 右上の「通知を取得」を押すと、ローカルサーバーが AI（Pi のエージェント）に ego lite のブラウザを読ませ、次の通知を通知一覧に取り込む。ログインは ego lite のブラウザのものを使うので、このアプリにトークンや OAuth の設定はない。自動では取得しない（ボタンを押したときだけ）。サイトごとに別々の AI・別々のタブで同時に読むので、1 回に 1 分前後かかる。1 つのサイトが読めなくても、他のサイトの結果は取り込む。

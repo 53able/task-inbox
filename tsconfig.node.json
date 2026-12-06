@@ -13,5 +13,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["server", "vite.config.ts"]
+  "include": ["server", "vite.config.ts", "release.config.ts"]
 }
