@@ -7,6 +7,7 @@ import { appMode, prepareInitialDoc } from "./app-mode";
 import { combineNotificationSources } from "./adapters/combined-notification-source";
 import { type DemoNotificationSource, createDemoNotificationSource } from "./adapters/demo-notification-source";
 import { type BrowserNotificationSource, createBrowserNoticesApi, createBrowserNotificationSource } from "./adapters/browser-notification-source";
+import { createPiUpdateApi } from "./adapters/pi-update-api";
 import { createEditor, createTaskDocument } from "./editor";
 import { convertNoticeToTask } from "./notifications/convert";
 import { NotificationInbox } from "./notifications/inbox";
@@ -20,6 +21,7 @@ import { $ } from "./ui/dom";
 import { createNoticesPane, type NoticesPane } from "./ui/notices-pane";
 import { createFetchControl } from "./ui/fetch-control";
 import { createModelPicker } from "./ui/model-picker";
+import { createPiUpdateControl } from "./ui/pi-update-control";
 import { createSitePicker } from "./ui/site-picker";
 
 // `pnpm dev:demo` のときだけサンプルデータを使う。保存先もデモと通常で分ける
@@ -165,6 +167,17 @@ function boot(): void {
       // 取得の後は一覧を読み直す(ログインの状態が変わっていることがある)
       onSettled: () => void modelPicker.reload(),
     },
+  );
+  // Pi の更新(pi 本体・拡張)。通知の取得とは独立に動く(取得は同梱の Pi を使い、PATH の pi を使わない)
+  createPiUpdateControl(
+    {
+      group: $("#pi-update"),
+      buttons: { self: $("#pi-update-self") as HTMLButtonElement, extensions: $("#pi-update-extensions") as HTMLButtonElement },
+      status: $("#pi-update-status"),
+      details: $("#pi-update-details") as HTMLDetailsElement,
+      output: $("#pi-update-output"),
+    },
+    { api: createPiUpdateApi() },
   );
   source = combineNotificationSources(demo ? [demo, browser] : [browser]);
   noticesPane = createNoticesPane($("#notices"), $("#notice-badge"), { now, onConvert });
