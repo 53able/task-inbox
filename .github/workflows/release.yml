@@ -37,9 +37,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          # このジョブは依存のコード(pnpm build)を実行する。書き込みできるトークンを .git/config に残さず、
+          # semantic-release にだけ env で渡す(semantic-release は env のトークンで push する)
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "lts/*"
+          cache: pnpm
+      # GitHub Release に添付する npm パッケージ(tarball)の中身を作る。
+      # 版は semantic-release(@semantic-release/npm の prepare)が作業ツリーの package.json に書いてから npm pack する
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
       # 版を固定する（書き込み権限付きのトークンを渡すため、毎回最新を取り直さない）。
       # typescript@6 は release.config.ts の読み込み用（TypeScript 7 には transpileModule がない）。
       # semantic-release の版は package.json の devDependencies（型用）と揃える。
