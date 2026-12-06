@@ -5,7 +5,7 @@ import type { Plugin } from "vite";
 import { apiPlugin } from "../http/api-middleware.ts";
 import { type AgentModel, runBrowserAgent } from "./agent.ts";
 import { API_PREFIX, createBrowserApi } from "./api.ts";
-import { createEgoBrowser, spawnEgoBrowser } from "./ego-browser.ts";
+import { createEgoBrowser, type Destinations, spawnEgoBrowser } from "./ego-browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
 import { ModelUnavailableError } from "./errors.ts";
 import { describeModels, pickModel, PREFERRED_MODELS } from "./models.ts";
@@ -35,6 +35,9 @@ export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {
     }
   };
 
+  // 前に着いた通知の画面(Slack・Linear)。このサーバーが動いている間だけ覚え、次の取得で最初の画面からの移動を省く
+  const destinations: Destinations = new Map();
+
   const handle = createBrowserApi({
     configuredModel: opts.model,
     listModels: async () => describeModels((await available()).models, opts.model),
@@ -46,7 +49,7 @@ export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {
       const model = pickModel(models, configuredModel, PREFERRED_MODELS);
       // サイトごとに別々のエージェント・作業スペースで同時に読む
       return fetchAllSites(sites, (site) => runBrowserAgent({
-        browser: createEgoBrowser(spawnEgoBrowser({ bin: opts.egoBin })), model, configuredModel, streamFn: rt.streamFn, sites: [site], observeSite, referenceAt,
+        browser: createEgoBrowser(spawnEgoBrowser({ bin: opts.egoBin }), { destinations }), model, configuredModel, streamFn: rt.streamFn, sites: [site], observeSite, referenceAt,
       }));
     },
   });
