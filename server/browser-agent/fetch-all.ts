@@ -19,7 +19,7 @@ export interface FetchAllOptions {
  */
 export async function fetchAllSites(sites: ReadonlyArray<Site>, runSite: RunSite, opts: FetchAllOptions = {}): Promise<FetchResult> {
   const settled = await Promise.allSettled(sites.map((s) => runSite(s)));
-  if (settled.every((r) => r.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
+  if (settled.every((r) => r.status === "rejected")) throw settled[0].reason;
   const result: FetchResult = { notices: [], sites: {} };
   const seen = new Set<string>();
   settled.forEach((r, i) => {

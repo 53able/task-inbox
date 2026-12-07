@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPiCli, piEnv, withoutLocalBins } from "./pi-cli.ts";
-import type { PiChild, SpawnPi } from "./pi-cli.ts";
+import type { SpawnPi } from "./pi-cli.ts";
 
 /** にせの子プロセス。出力と終わり方をテストから決める */
 function fakeSpawn() {
@@ -10,7 +10,7 @@ function fakeSpawn() {
     const stream = () => Object.assign(new EventEmitter(), { setEncoding: vi.fn() });
     const child = Object.assign(new EventEmitter(), { stdout: stream(), stderr: stream(), kill: vi.fn(() => true), pid: undefined as number | undefined });
     spawned.push({ bin, args, options, child });
-    return child as unknown as PiChild;
+    return child;
   };
   return { spawn, spawned };
 }

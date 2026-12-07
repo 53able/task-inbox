@@ -46,7 +46,7 @@ function fakeBrowser() {
 function faux(steps: Parameters<ReturnType<typeof createFauxCore>["setResponses"]>[0]) {
   const core = createFauxCore({ tokensPerSecond: 0 });
   core.setResponses(steps);
-  const streamFn: StreamFn = (m, c, o) => core.streamSimple(m as never, c, o);
+  const streamFn: StreamFn = (m, c, o) => core.streamSimple(m, c, o);
   return { model: core.getModel(), streamFn, core };
 }
 

@@ -68,8 +68,8 @@ describe("ブラウザ操作の時間", () => {
       },
       close: async () => {},
     };
-    const { tools, collected } = createBrowserTools(browser as never, ["slack"]);
-    const run = (name: string, args: Record<string, string>) => tools.find((t) => t.name === name)!.execute("id", args as never);
+    const { tools, collected } = createBrowserTools(browser, ["slack"]);
+    const run = (name: string, args: Record<string, string>) => tools.find((t) => t.name === name)!.execute("id", args);
     await run("open_site", { site: "slack" });
     await run("scroll", { direction: "down" });
     fail = true;
