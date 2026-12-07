@@ -13,7 +13,8 @@ export default defineConfig({
     // null と undefined をまとめて調べる == null だけは許す
     'eqeqeq': ['error', 'always', { null: 'ignore' }],
     'quality/no-conditional-empty-object-spread': 'off', // 14件
-    'quality/no-unsafe-dictionary-type': 'off', // 6件
+    // 無効のまま: 6件とも、外から届く JSON と catch した値を形の検査の前に読む境界。検査のあとは名前付きの型で返している
+    'quality/no-unsafe-dictionary-type': 'off',
     // 型情報を使うルール(件数は CI で確認)
     'typescript/no-misused-promises': 'off', // 3件
     'typescript/no-unnecessary-type-assertion': 'off', // 5件
