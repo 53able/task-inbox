@@ -138,7 +138,7 @@ function selectionTouchesLine(state: EditorState, from: number, to: number): boo
 function buildDecorations(view: EditorView, today: string): DecorationSet {
   const { state } = view;
   const doc = state.doc;
-  const decos: Range<Decoration>[] = [];
+  const decos: Array<Range<Decoration>> = [];
   const tasks = parseTasks(doc.toString());
 
   // 案件見出し

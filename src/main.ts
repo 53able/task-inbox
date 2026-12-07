@@ -32,7 +32,7 @@ const CONVERTED_KEY = MODE.convertedKey;
 // ---- storage (失敗しても動くように) ----
 const storage = createSafeStorage(() => window.localStorage);
 const save = (key: string, value: string) => storage.setItem(key, value);
-function loadConverted(): string[] {
+function loadConverted(): Array<string> {
   try {
     const v = JSON.parse(storage.getItem(CONVERTED_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
@@ -42,7 +42,7 @@ function loadConverted(): string[] {
 }
 
 // ---- state ----
-let tasks: Task[] = [];
+let tasks: Array<Task> = [];
 let saveTimer: number | undefined;
 
 let view: EditorView;

@@ -11,7 +11,7 @@ import type { ReportedNotice } from "./to-notice.ts";
 
 /** 1回の取得で道具が集めた結果。サイトの状態は AI の申告ではなく、実際に開いた結果から決める */
 export interface Collected {
-  reported: ReportedNotice[] | null;
+  reported: Array<ReportedNotice> | null;
   coverage: Partial<Record<Site, SiteFetchDiagnostic["coverage"]>>;
   siteErrors: Partial<Record<Site, unknown>>;
   /** 取得するサイトだけを持つ */
@@ -29,7 +29,7 @@ export interface Collected {
 const MAX_LINKS = 60;
 
 /** AI に見せるリンク(そのサイトの https の URL だけ。正規化して重複を除く) */
-export function visibleLinks(v: PageView): PageLink[] {
+export function visibleLinks(v: PageView): Array<PageLink> {
   const out = new Map<string, string>();
   for (const l of v.links) {
     if (out.size >= MAX_LINKS) break;
@@ -67,11 +67,11 @@ const text = (t: string, details: object = {}): AgentToolResult<object> => ({ co
 
 /** 道具を作る。sites は取得するサイト(AI はこの中しか開けず、報告もこの中だけ) */
 export interface BrowserTools {
-  tools: AgentTool<any>[];
+  tools: Array<AgentTool<any>>;
   collected: Collected;
 }
 
-export function createBrowserTools(browser: Browser, sites: readonly Site[] = SITES): BrowserTools {
+export function createBrowserTools(browser: Browser, sites: ReadonlyArray<Site> = SITES): BrowserTools {
   const SiteSchema = Type.Union(sites.map((s) => Type.Literal(s)));
   const calendarFields: TProperties = sites.includes("calendar") ? {
     calendarStart: Type.Optional(Type.String({ description: "カレンダーで確認できた開始日時。UTCオフセット付き ISO 8601。判断できなければ省く。" })),
@@ -116,7 +116,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
     }
   };
 
-  const tools: AgentTool<any>[] = [
+  const tools: Array<AgentTool<any>> = [
     {
       name: "open_site",
       label: "ページを開く",
@@ -168,7 +168,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
           { maxItems: 40 },
         ),
       }),
-      execute: async (_id, p: { notices: ReportedNotice[] }) => {
+      execute: async (_id, p: { notices: Array<ReportedNotice> }) => {
         collected.reported = p.notices;
         return { ...text("報告を受け取りました。"), terminate: true };
       },
@@ -181,7 +181,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
 export const PROMPT_VERSION = 2;
 
 /** AI への指示。取得するサイトの順に開かせる */
-export function systemPrompt(sites: readonly Site[] = SITES): string {
+export function systemPrompt(sites: ReadonlyArray<Site> = SITES): string {
   const steps = sites.map((s, i) => `${i + 1}. open_site で ${s} を開き、${SITE[s].readHint}を読み取る。必要なら scroll で続きを読む(数回まで)。`);
   const calendarRules = sites.includes("calendar") ? `
 - カレンダーは取得開始から24時間の枠に重なる予定を報告する。取得開始時に進行中の予定や終日予定も含める。終了が取得開始と同時の予定、開始が24時間後と同時の予定は対象外。

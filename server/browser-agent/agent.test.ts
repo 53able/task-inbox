@@ -30,7 +30,7 @@ const pages: Partial<Record<Site, PageView>> = {
 };
 
 function fakeBrowser() {
-  const calls: string[] = [];
+  const calls: Array<string> = [];
   const browser: Browser = {
     open: async (s) => (calls.push(`open:${s}`), pages[s]!),
     read: async () => (calls.push("read"), pages.slack!),
@@ -640,7 +640,7 @@ describe("サイト別の診断", () => {
   });
 
   it("全サイトが失敗した場合も各サイトの終了理由を保存し、ログに自由文を出さない", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const logger = createNotificationLogger({ write: (line) => { lines.push(line); } });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {

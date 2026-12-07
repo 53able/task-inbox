@@ -20,7 +20,7 @@ const getRunId = (response: ApiResponse) => (response.body as { runId: string })
 const diag = (runId?: string) => req("GET", "/diagnostics", {}, runId === undefined ? {} : { runId });
 
 function capture(deps: BrowserApiDeps) {
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   const api = createBrowserApi({ ...deps, logger: createNotificationLogger({ write: (line) => { lines.push(line); } }) });
   return {
     api, lines,
@@ -292,7 +292,7 @@ describe("通知の取得 API", () => {
   });
 
   it.each([false, true])("ログの書き込みが失敗しても取得結果と履歴を返す (stderr失敗: %s)", async (stderrFails) => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const sink = vi.fn<(line: string) => void>((line) => { lines.push(line); });
     sink.mockImplementationOnce(() => { throw new Error("private-sink-error"); });
     const stderr = vi.spyOn(fs, "write").mockImplementation(() => {
@@ -322,7 +322,7 @@ describe("通知の取得 API", () => {
     const { api } = capture({ fetchNotices: async () => RESULT });
     const runIds = [];
     for (let i = 0; i <= 20; i++) runIds.push(getRunId(await api(req("POST", "/fetch"))));
-    const { runs } = (await api(diag())).body as { runs: FetchDiagnostic[] };
+    const { runs } = (await api(diag())).body as { runs: Array<FetchDiagnostic> };
     expect(runs.map((r) => r.runId)).toEqual(runIds.slice(1).reverse());
     expect((await api(diag(runIds[0]))).status).toBe(404);
   });

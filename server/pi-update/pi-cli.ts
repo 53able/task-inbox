@@ -9,7 +9,7 @@ import type { PiCommandResult } from "./api.ts";
  * 対象ごとの引数。
  * --no-approve: サーバーを起動したフォルダーの設定(.pi/)を読まない。どのフォルダーで起動しても、利用者の pi(~/.pi/agent)だけを更新する
  */
-const ARGS: Record<PiUpdateTarget, readonly string[]> = {
+const ARGS: Record<PiUpdateTarget, ReadonlyArray<string>> = {
   self: ["update", "--no-approve"],
   extensions: ["update", "--extensions", "--no-approve"],
 };
@@ -49,7 +49,7 @@ const OUTPUT_GRACE_MS = 2_000;
 /** node:child_process の spawn のうち、ここで使う形 */
 export type SpawnPi = (
   bin: string,
-  args: readonly string[],
+  args: ReadonlyArray<string>,
   options: { stdio: ["ignore", "pipe", "pipe"]; env: NodeJS.ProcessEnv; detached: boolean },
 ) => PiChild;
 
@@ -101,7 +101,7 @@ export function createPiCli(opts: {
       let timedOut = false;
       let exited = false;
       let exitCode: number | null = null;
-      const timers: ReturnType<typeof setTimeout>[] = [];
+      const timers: Array<ReturnType<typeof setTimeout>> = [];
       const settle = (result: PiCommandResult) => {
         if (settled) return;
         settled = true;

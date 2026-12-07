@@ -20,7 +20,7 @@ export const SOURCE_LABEL: Record<NoticeSource, string> = {
 };
 
 /** 通知元の並び順(画面の表示順・取得するサイトの順) */
-export const NOTICE_SOURCES: readonly NoticeSource[] = Object.keys(SOURCE_LABEL) as NoticeSource[];
+export const NOTICE_SOURCES: ReadonlyArray<NoticeSource> = Object.keys(SOURCE_LABEL) as Array<NoticeSource>;
 
 /** 通知からタスク記法のブロック(タスク行 + 概要 + 通知元URL)を作る */
 export function noticeToTaskBlock(n: Notice): string {

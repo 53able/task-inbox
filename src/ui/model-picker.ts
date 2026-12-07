@@ -79,7 +79,7 @@ export function createModelPicker(
     const auto = !list
       ? "自動"
       : `${list.defaultModel ? "既定" : "自動"}(${list.autoModel ? label(list.autoModel) : "使えるモデルなし"})`;
-    const items: HTMLElement[] = [option("", auto)];
+    const items: Array<HTMLElement> = [option("", auto)];
     // 一覧にない保存値も選択として残す(勝手に自動へ戻さない)
     if (chosen && !listed(chosen)) items.push(option(chosen, list ? `${chosen}(使えません)` : chosen));
     if (list) {

@@ -19,7 +19,6 @@ export default defineConfig({
     'quality/no-object-parameters': 'off', // 3件
     'quality/no-unknown-returns': 'off', // 5件
     'quality/no-unsafe-dictionary-type': 'off', // 6件
-    'typescript/array-type': 'off', // 123件
     'typescript/no-explicit-any': 'off', // 2件
     'typescript/no-non-null-assertion': 'off', // 4件
     // 型情報を使うルール(件数は CI で確認)

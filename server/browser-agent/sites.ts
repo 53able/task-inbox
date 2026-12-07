@@ -112,11 +112,11 @@ export const SITE: Record<Site, SiteSpec> = {
 };
 
 /** 読む順(通知元の並び順) */
-export const SITES: readonly Site[] = NOTICE_SOURCES;
+export const SITES: ReadonlyArray<Site> = NOTICE_SOURCES;
 export const isSite = (s: unknown): s is Site => typeof s === "string" && Object.hasOwn(SITE, s);
 
 /** 「slack,linear」のような指定から、取得するサイトを表の順で返す。知らない名前は除く */
-export function parseSiteList(spec: string): Site[] {
+export function parseSiteList(spec: string): Array<Site> {
   const names = spec.split(",").map((s) => s.trim().toLowerCase());
   return SITES.filter((s) => names.includes(s));
 }

@@ -17,7 +17,7 @@ export interface PageView {
   loginRequired: boolean;
   /** アクセシビリティツリーの文字列(長すぎる分は切る) */
   text: string;
-  links: PageLink[];
+  links: Array<PageLink>;
   /** 対象領域だけの内容を返せたときに記録する。 */
   coverage?: "read" | "empty";
 }

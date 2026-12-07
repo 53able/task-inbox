@@ -11,7 +11,7 @@ const ALL = NOTICE_SOURCES;
 export type SiteStorage = SafeStorage;
 
 /** 保存した選択を読む。なければ・壊れていれば全サイト */
-export function loadSites(storage: SiteStorage | null): NoticeSource[] {
+export function loadSites(storage: SiteStorage | null): Array<NoticeSource> {
   const raw = storage?.getItem(STORAGE_KEY);
   if (raw == null) return [...ALL];
   try {
@@ -23,17 +23,17 @@ export function loadSites(storage: SiteStorage | null): NoticeSource[] {
 }
 
 // 保存できなくても(storage 側で握りつぶす)、この画面の間は選択どおりに取得する
-function saveSites(storage: SiteStorage | null, sites: NoticeSource[]): void {
+function saveSites(storage: SiteStorage | null, sites: Array<NoticeSource>): void {
   storage?.setItem(STORAGE_KEY, JSON.stringify(sites));
 }
 
 export interface SitePicker {
   /** いま選んでいるサイト(通知元の並び順) */
-  selected(): NoticeSource[];
+  selected(): Array<NoticeSource>;
 }
 
 /** root にサイトごとのチェックボックス(チップ)を並べる。切り替えるたびに保存して onChange を呼ぶ */
-export function createSitePicker(root: HTMLElement, opts: { storage: SiteStorage | null; onChange?: (sites: NoticeSource[]) => void }): SitePicker {
+export function createSitePicker(root: HTMLElement, opts: { storage: SiteStorage | null; onChange?: (sites: Array<NoticeSource>) => void }): SitePicker {
   const initial = new Set(loadSites(opts.storage));
   root.replaceChildren(
     ...ALL.map((site) => {

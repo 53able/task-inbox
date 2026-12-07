@@ -58,7 +58,7 @@ export interface ToNoticeOptions {
  * - id は、通知ごとのリンク(スレッド・予定)があればそれだけから作る(AI の言い回しが変わっても同じ通知と分かる)。なければ件名も混ぜる
  * - 件名のないもの、読めなかったサイトのもの、同じものは捨てる。件数にも上限を設ける
  */
-export function reportedToNotices(items: readonly ReportedNotice[], opts: ToNoticeOptions): Notice[] {
+export function reportedToNotices(items: ReadonlyArray<ReportedNotice>, opts: ToNoticeOptions): Array<Notice> {
   const out = new Map<string, Notice>();
   for (const item of items) {
     if (!isSite(item.site)) {

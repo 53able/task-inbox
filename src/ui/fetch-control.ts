@@ -85,7 +85,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}秒`;
 
 /** 時間の内訳: ブラウザ操作(道具ごと)と AI 呼び出し。どちらも記録がなければ出さない */
 export function describeTiming(entry: SiteFetchDiagnostic): string | undefined {
-  const tools = (Object.keys(TOOLS) as DiagnosticTool[]).filter((tool) => (entry.toolDurationMs?.[tool] ?? 0) > 0);
+  const tools = (Object.keys(TOOLS) as Array<DiagnosticTool>).filter((tool) => (entry.toolDurationMs?.[tool] ?? 0) > 0);
   const browserMs = tools.reduce((sum, tool) => sum + (entry.toolDurationMs?.[tool] ?? 0), 0);
   const calls = entry.ai?.calls ?? [];
   // 全体の合計があればそれを使う(古い呼び出しも含む)。なければ診断に残る直近の呼び出しだけを足す
@@ -100,7 +100,7 @@ export function describeTiming(entry: SiteFetchDiagnostic): string | undefined {
 }
 
 function describeCounts<K extends string>(counts: Partial<Record<K, number>>, labels: Record<K, string>, unit: string): string {
-  return (Object.keys(labels) as K[])
+  return (Object.keys(labels) as Array<K>)
     .filter((key) => (counts[key] ?? 0) > 0)
     .map((key) => `${labels[key]} ${counts[key]}${unit}`)
     .join("・");
@@ -120,7 +120,7 @@ const AI_AUTHENTICATION: Record<AiAuthenticationResult, string> = {
 };
 const modelName = (model: AiModelDiagnostic | null | undefined) => model ? `${model.provider}/${model.id}` : "不明";
 
-function describeAi(entry: SiteFetchDiagnostic): string[] {
+function describeAi(entry: SiteFetchDiagnostic): Array<string> {
   const ai = entry.ai;
   if (!ai) return entry.model ? [`選択モデル ${modelName(entry.model)} ・ 実行モデル情報なし`] : [];
 
@@ -200,9 +200,9 @@ interface LastAttempt {
 export function createFetchControl(
   root: { button: HTMLButtonElement; status: HTMLElement; details: HTMLDetailsElement; diagnosticBody: HTMLElement; warning: HTMLElement },
   opts: {
-    fetchNow: (sites: NoticeSource[]) => Promise<BrowserFetchResult>;
+    fetchNow: (sites: Array<NoticeSource>) => Promise<BrowserFetchResult>;
     diagnose: (runId: string) => Promise<FetchDiagnostic>;
-    sites: () => NoticeSource[];
+    sites: () => Array<NoticeSource>;
     /** サイト以外で取得できない理由(選んだモデルが使えないなど)。なければ undefined */
     blocked?: () => string | undefined;
     /** 取得が終わったとき(成功・失敗とも) */

@@ -13,7 +13,7 @@ import { describeModels, pickModel, PREFERRED_MODELS } from "./models.ts";
 export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {}): Plugin {
   // Pi の認証(~/.pi/agent/auth.json のサブスクリプション)は、最初に使うときに読み込む。
   // 使えるモデルは呼ぶたびに問い合わせる(起動後に pi で /login し直しても反映する)
-  let runtime: Promise<{ getAvailable: () => Promise<readonly AgentModel[]>; streamFn: StreamFn }> | null = null;
+  let runtime: Promise<{ getAvailable: () => Promise<ReadonlyArray<AgentModel>>; streamFn: StreamFn }> | null = null;
 
   const loadRuntime = () =>
     (runtime ??= (async () => {

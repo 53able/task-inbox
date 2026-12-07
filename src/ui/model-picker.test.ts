@@ -165,7 +165,7 @@ describe("取得に使うモデルの選択", () => {
   });
 
   it("後から届いた古い一覧で新しい一覧を上書きしない", async () => {
-    const resolvers: ((l: ModelListResponse) => void)[] = [];
+    const resolvers: Array<(l: ModelListResponse) => void> = [];
     const s = await setup({ load: () => new Promise((r) => resolvers.push(r)) });
     const second = s.picker.reload();
     resolvers[1](LIST);

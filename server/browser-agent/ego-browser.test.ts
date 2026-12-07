@@ -11,8 +11,8 @@ const created = (spaceId = 7) => `${MARK}${JSON.stringify({ spaceId })}\n`;
 /** 生成したスクリプトが JavaScript として組み立てられるか(ego-browser はトップレベルの await を使えるので async 関数として確かめる) */
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (code: string) => unknown;
 
-function fakeRunner(urls: string[], o: { failOn?: (script: string) => boolean; focus?: (script: string) => boolean; ready?: (script: string) => boolean } = {}) {
-  const scripts: string[] = [];
+function fakeRunner(urls: Array<string>, o: { failOn?: (script: string) => boolean; focus?: (script: string) => boolean; ready?: (script: string) => boolean } = {}) {
+  const scripts: Array<string> = [];
   const run = async (s: string) => {
     scripts.push(s);
     new AsyncFunction(s);
@@ -121,8 +121,8 @@ describe("ego lite のブラウザ", () => {
       const browser = createEgoBrowser(async (script) => {
         if (script.includes('taskSpace("task-notify')) return created();
         let output = "";
-        const Run = AsyncFunction as unknown as new (...args: string[]) => (
-          space: () => Promise<{ spaceId: number; pages: () => unknown[] }>, logger: { log: (value: string) => void }, doc: typeof document,
+        const Run = AsyncFunction as unknown as new (...args: Array<string>) => (
+          space: () => Promise<{ spaceId: number; pages: () => Array<unknown> }>, logger: { log: (value: string) => void }, doc: typeof document,
         ) => Promise<void>;
         await new Run("taskSpace", "console", "document", script)(
           async () => ({ spaceId: 7, pages: () => [page] }), { log: (value) => (output = value) }, document,
@@ -204,7 +204,7 @@ describe("ego lite のブラウザ", () => {
     const a = fakeRunner(["https://calendar.google.com/calendar/u/0/r/agenda"]);
     const b = fakeRunner(["https://calendar.google.com/calendar/u/0/r/agenda"]);
     await Promise.all([a.browser().open("calendar"), b.browser().open("calendar")]);
-    const name = (scripts: string[]) => scripts.find((x) => x.includes('taskSpace("task-notify'))!.match(/taskSpace\("([^"]+)"\)/)![1];
+    const name = (scripts: Array<string>) => scripts.find((x) => x.includes('taskSpace("task-notify'))!.match(/taskSpace\("([^"]+)"\)/)![1];
     expect(name(a.scripts)).toMatch(/^task-notify: Google カレンダー [0-9a-f]{8}$/);
     expect(name(a.scripts)).not.toBe(name(b.scripts));
   });
@@ -223,7 +223,7 @@ describe("ego lite のブラウザ", () => {
   });
 
   it("中止の合図を ego-browser の呼び出しに渡す", async () => {
-    const signals: (AbortSignal | undefined)[] = [];
+    const signals: Array<AbortSignal | undefined> = [];
     const b = createEgoBrowser(async (s, signal) => (signals.push(signal), s.includes('taskSpace("task-notify') ? created() : view("https://calendar.google.com/calendar/u/0/r/agenda")), { mark: MARK });
     const ac = new AbortController();
     await b.open("calendar", ac.signal);
@@ -235,7 +235,7 @@ describe("前に着いた通知の画面", () => {
   const SLACK_HOME = "https://app.slack.com/client/T0123ABCD/C1";
   const SLACK_ACTIVITY = "https://app.slack.com/client/T0123ABCD/activity-inbox";
   const KNOWN = "https://app.slack.com/client/T0123ABCD/activity";
-  const pageScripts = (scripts: string[]) => scripts.filter((s) => !s.includes("finish(") && !s.includes('taskSpace("task-notify'));
+  const pageScripts = (scripts: Array<string>) => scripts.filter((s) => !s.includes("finish(") && !s.includes('taskSpace("task-notify'));
 
   it("一度着いた通知の画面を覚え、次は最初の画面を経ずに直接開く", async () => {
     const destinations: Destinations = new Map();
@@ -267,7 +267,7 @@ describe("前に着いた通知の画面", () => {
 
   it.each(["browser_unavailable", "browser_timeout"] as const)("ブラウザがない・時間切れ(%s)は、やり直さずに投げ、覚えた画面は残す", async (code) => {
     const destinations: Destinations = new Map([["slack", KNOWN]]);
-    const scripts: string[] = [];
+    const scripts: Array<string> = [];
     const run = async (s: string) => {
       scripts.push(s);
       if (s.includes('taskSpace("task-notify')) return created();

@@ -25,8 +25,8 @@ export interface Task {
   priority: Priority | null;
   due: string | null;
   project: string;
-  summary: string[];
-  links: LinkRef[];
+  summary: Array<string>;
+  links: Array<LinkRef>;
 }
 
 export const TASK_RE = /^- \[( |x|X)\] (.*)$/;
@@ -54,8 +54,8 @@ export function detectService(url: string): Service {
   return "link";
 }
 
-export function findLinks(text: string, offset: number): LinkRef[] {
-  const out: LinkRef[] = [];
+export function findLinks(text: string, offset: number): Array<LinkRef> {
+  const out: Array<LinkRef> = [];
   for (const m of text.matchAll(URL_RE)) {
     // 末尾の句読点はURLに含めない
     const url = m[0].replace(/[.,;:!?、。]+$/, "");
@@ -65,9 +65,9 @@ export function findLinks(text: string, offset: number): LinkRef[] {
   return out;
 }
 
-export function parseTasks(doc: string): Task[] {
+export function parseTasks(doc: string): Array<Task> {
   const lines = doc.split("\n");
-  const tasks: Task[] = [];
+  const tasks: Array<Task> = [];
   let project = "";
   let offset = 0;
   let current: Task | null = null;

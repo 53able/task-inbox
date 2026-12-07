@@ -6,7 +6,7 @@ import type { Notice, NoticeSource } from "./notifications/notice";
 export type SiteStatus = "ok" | "login_required" | "not_read";
 
 export interface FetchResult {
-  notices: Notice[];
+  notices: Array<Notice>;
   /** 取得したサイトごとの状態(取得しないサイトは含まない) */
   sites: Partial<Record<NoticeSource, SiteStatus>>;
 }
@@ -25,7 +25,7 @@ export interface SelectableModel {
 
 /** GET /api/browser/models の応答 */
 export interface ModelListResponse {
-  models: SelectableModel[];
+  models: Array<SelectableModel>;
   /** サーバーの既定(BROWSER_AGENT_MODEL)。なければ null */
   defaultModel: string | null;
   /** モデルを指定しないときに実際に使うモデル。使えるものがなければ null */
@@ -67,7 +67,7 @@ export interface AiFetchDiagnostic {
   /** 終わった呼び出しすべての時間の合計(ミリ秒)。calls から外れた古い呼び出しも含む */
   totalDurationMs?: number;
   /** 直近の呼び出し。集計値にはそれ以前の呼び出しも含む。 */
-  calls: AiCallDiagnostic[];
+  calls: Array<AiCallDiagnostic>;
 }
 
 export interface SiteFetchDiagnostic {
@@ -91,7 +91,7 @@ export interface SiteFetchDiagnostic {
 
 export interface FetchDiagnostic {
   runId: string;
-  requestedSites: NoticeSource[];
+  requestedSites: Array<NoticeSource>;
   /** この実行の結果を要求したリクエスト数。409 は含まない。 */
   requestCount: number;
   requestedSiteCount: number;

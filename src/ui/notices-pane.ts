@@ -5,7 +5,7 @@ import { type Notice, SOURCE_LABEL, relativeTimeLabel } from "../notifications/n
 import { h } from "./dom";
 
 export interface NoticesPane {
-  render(items: NoticeItem[], unread: number): void;
+  render(items: Array<NoticeItem>, unread: number): void;
 }
 
 export function createNoticesPane(

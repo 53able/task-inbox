@@ -54,7 +54,7 @@ export interface PiUpdateDeps {
   newId?: () => string;
 }
 
-const TARGETS: readonly PiUpdateTarget[] = ["self", "extensions"];
+const TARGETS: ReadonlyArray<PiUpdateTarget> = ["self", "extensions"];
 const isTarget = (value: string | undefined): value is PiUpdateTarget => TARGETS.includes(value as PiUpdateTarget);
 
 type Run = PiUpdateRunState;

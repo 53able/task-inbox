@@ -13,7 +13,7 @@ interface Captured {
 }
 
 function call(opts: { method: string; url: string; headers?: Record<string, string>; body?: string; remote?: string }) {
-  const seen: ApiRequest[] = [];
+  const seen: Array<ApiRequest> = [];
   const mw = createApiMiddleware({
     prefix: "/api/x",
     handle: async (r) => (seen.push(r), ({ status: 200, body: { ok: true } })),

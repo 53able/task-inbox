@@ -32,7 +32,7 @@ export interface RunOptions {
   /** 並列サイト間で共有する取得開始時刻。 */
   referenceAt?: number;
   /** 取得するサイト(既定は全部) */
-  sites?: readonly Site[];
+  sites?: ReadonlyArray<Site>;
   /** 全体の制限時間(既定はサイト数から決める) */
   timeoutMs?: number;
   /** 道具を呼べる回数の上限(ページを延々とスクロールさせない。既定はサイト数から決める) */

@@ -16,7 +16,7 @@ interface RawView {
   spaceId: number;
   url: string;
   text: string;
-  links: PageLink[];
+  links: Array<PageLink>;
   /** 読み始めの行(focusLine)が見つかったか(focusLine があるサイトだけ) */
   focus?: boolean;
   /** ページの描画が済んでいるか(本文にある程度の文字がある) */
@@ -170,7 +170,7 @@ export function parseResult(stdout: string, mark: string): RawView {
   if (typeof v.spaceId !== "number" || typeof v.url !== "string" || typeof v.text !== "string" || !Array.isArray(v.links)) {
     throw new BrowserError("browser_failed", "結果の形が違います");
   }
-  const links = (v.links as unknown[]).filter((l): l is PageLink => typeof (l as PageLink)?.text === "string" && typeof (l as PageLink)?.href === "string");
+  const links = (v.links as Array<unknown>).filter((l): l is PageLink => typeof (l as PageLink)?.text === "string" && typeof (l as PageLink)?.href === "string");
   return {
     spaceId: v.spaceId,
     url: v.url,

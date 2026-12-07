@@ -28,7 +28,7 @@ export interface BrowserApiDeps {
    * 1回分の読み取り(ブラウザとモデルの用意を含む)。sites は読むサイト(1つ以上)。
    * model は画面で選んだモデル(「provider/id」)。undefined ならサーバーの既定に従う
    */
-  fetchNotices: (sites: readonly Site[], observeSite: ObserveSite, model: string | undefined) => Promise<FetchResult>;
+  fetchNotices: (sites: ReadonlyArray<Site>, observeSite: ObserveSite, model: string | undefined) => Promise<FetchResult>;
   /** 画面で選べるモデルの一覧。なければ一覧を出せない(model_unavailable) */
   listModels?: () => Promise<ModelListResponse>;
 }
@@ -57,7 +57,7 @@ function errorName(err: unknown): FetchFailureCode {
 
 const milliseconds = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
 /** 有効な値がなければ undefined(ログに項目を出さない) */
-const total = (values: unknown[]) => {
+const total = (values: Array<unknown>) => {
   const valid = values.map(milliseconds).filter((v): v is number => v !== undefined);
   return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0)) : undefined;
 };
@@ -96,7 +96,7 @@ export function createBrowserApi(deps: BrowserApiDeps) {
   /** 同時に押されても読み取りは1回だけ(ブラウザのタブを取り合わない) */
   let running: RunningFetch | null = null;
 
-  async function execute(sites: readonly Site[], model: string | undefined, requestCount: () => number): Promise<ApiResponse> {
+  async function execute(sites: ReadonlyArray<Site>, model: string | undefined, requestCount: () => number): Promise<ApiResponse> {
     const runId = crypto.randomUUID();
     const startedAt = performance.now();
     const observations: FetchDiagnostic["sites"] = {};

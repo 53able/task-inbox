@@ -4,7 +4,7 @@ import { type PiChild, type SpawnPi, createPiCli, piEnv, withoutLocalBins } from
 
 /** にせの子プロセス。出力と終わり方をテストから決める */
 function fakeSpawn() {
-  const spawned: { bin: string; args: readonly string[]; options: Parameters<SpawnPi>[2]; child: EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: ReturnType<typeof vi.fn>; pid: number | undefined } }[] = [];
+  const spawned: Array<{ bin: string; args: ReadonlyArray<string>; options: Parameters<SpawnPi>[2]; child: EventEmitter & { stdout: EventEmitter; stderr: EventEmitter; kill: ReturnType<typeof vi.fn>; pid: number | undefined } }> = [];
   const spawn: SpawnPi = (bin, args, options) => {
     const stream = () => Object.assign(new EventEmitter(), { setEncoding: vi.fn() });
     const child = Object.assign(new EventEmitter(), { stdout: stream(), stderr: stream(), kill: vi.fn(() => true), pid: undefined as number | undefined });
@@ -80,7 +80,7 @@ describe("pi コマンドで更新する", () => {
 
   it("標準出力と標準エラーの両方を届け、終了コードを返す", async () => {
     const f = fakeSpawn();
-    const chunks: string[] = [];
+    const chunks: Array<string> = [];
     const result = createPiCli({ spawn: f.spawn })("self", (c) => chunks.push(c));
     const { child } = f.spawned[0];
     child.stdout.emit("data", "Updating pi...\n");
@@ -144,7 +144,7 @@ describe("pi コマンドで更新する", () => {
   it("pi が終わった後、孫プロセスが出力を閉じなくても、少し待って pi の終了コードで決める", async () => {
     vi.useFakeTimers();
     const f = fakeSpawn();
-    const chunks: string[] = [];
+    const chunks: Array<string> = [];
     const result = createPiCli({ spawn: f.spawn, outputGraceMs: 200 })("self", (c) => chunks.push(c));
     const { child } = f.spawned[0];
     child.emit("exit", 0);

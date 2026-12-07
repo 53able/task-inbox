@@ -15,14 +15,14 @@ export type BrowserFetchResult = FetchResult & Partial<Pick<FetchResponse, "runI
 
 export interface BrowserNoticesApi {
   /** sites のサイトだけを読む(1つ以上)。model(「provider/id」)を省くとサーバーの既定のモデルを使う */
-  fetch(sites: readonly NoticeSource[], model?: string): Promise<BrowserFetchResult>;
+  fetch(sites: ReadonlyArray<NoticeSource>, model?: string): Promise<BrowserFetchResult>;
 }
 
 export function createBrowserNoticesApi(fetchImpl?: Fetch) {
   const call = createLocalApiCaller("/api/browser", fetchImpl);
   // 本文は使わない(サーバーは本文付きの要求を断る)ので、選んだサイトはクエリで渡す
   return {
-    fetch: (sites: readonly NoticeSource[], model?: string) =>
+    fetch: (sites: ReadonlyArray<NoticeSource>, model?: string) =>
       call<FetchResponse>("POST", `/fetch?sites=${encodeURIComponent(sites.join(","))}${model ? `&model=${encodeURIComponent(model)}` : ""}`),
     models: () => call<ModelListResponse>("GET", "/models"),
     diagnose: (runId: string) => call<FetchDiagnostic>("GET", `/diagnostics?runId=${encodeURIComponent(runId)}`),
@@ -42,7 +42,7 @@ const isNotice = (n: unknown): n is Notice => {
 
 export interface BrowserNotificationSource extends NotificationSource {
   /** sites のサイトを1回取得し、届いた通知を購読者に渡す。結果(サイトごとの状態)も返す。model は使うモデル(省くとサーバーの既定) */
-  fetchNow(sites: readonly NoticeSource[], model?: string): Promise<BrowserFetchResult>;
+  fetchNow(sites: ReadonlyArray<NoticeSource>, model?: string): Promise<BrowserFetchResult>;
   /** 取得中の結果を捨てる(一覧を初期データに戻したとき、後から届いた分で戻した状態を崩さない) */
   discardPending(): void;
 }

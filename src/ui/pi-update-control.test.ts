@@ -21,7 +21,7 @@ async function setup(opts: { status?: () => Promise<PiUpdateStatusResponse>; sta
   const status = vi.fn(opts.status ?? (async () => ({ run: null })));
   const start = vi.fn(opts.start ?? (async (target: PiUpdateTarget) => ({ run: run({ target }) })));
   /** 状態を確かめる予約。テストから1回ずつ進める */
-  const timers: (() => void)[] = [];
+  const timers: Array<() => void> = [];
   createPiUpdateControl({ group, buttons, status: statusEl, details, output }, { api: { status, start }, schedule: (fn) => void timers.push(fn) });
   await flush();
   const tick = async () => {

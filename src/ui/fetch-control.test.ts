@@ -9,8 +9,8 @@ import { createFetchControl, describeTiming, summarize } from "./fetch-control";
 const n = (source: Notice["source"]): Notice => ({ id: `${source}:${Math.random()}`, source, title: "t", detail: "d", url: "https://x", receivedAt: 1 });
 
 function setup(
-  fetchNow: (sites: Notice["source"][]) => Promise<BrowserFetchResult>,
-  initial: Notice["source"][] = ["slack", "calendar"],
+  fetchNow: (sites: Array<Notice["source"]>) => Promise<BrowserFetchResult>,
+  initial: Array<Notice["source"]> = ["slack", "calendar"],
   diagnose = vi.fn(async (_id: string): Promise<FetchDiagnostic> => { throw new Error("diagnostics unavailable"); }),
 ) {
   document.body.innerHTML = '<span id="s"></span><button id="b"></button><details hidden><summary>取得の内訳</summary><div id="d"></div></details><p id="w"></p>';
@@ -21,7 +21,7 @@ function setup(
   const warning = document.querySelector("#w") as HTMLElement;
   let sites = initial;
   const control = createFetchControl({ button, status, details, diagnosticBody, warning }, { fetchNow, diagnose, sites: () => sites });
-  const select = (next: Notice["source"][]) => ((sites = next), control.refresh());
+  const select = (next: Array<Notice["source"]>) => ((sites = next), control.refresh());
   return { button, status, select, details, diagnosticBody, warning, diagnose };
 }
 
@@ -49,7 +49,7 @@ describe("「通知を取得」ボタン", () => {
 
   it("押した時点で選んでいるサイトを取得する。取得中に選択を変えても、その取得は止めず次回に反映する", async () => {
     let release!: (r: BrowserFetchResult) => void;
-    const fetchNow = vi.fn((_sites: Notice["source"][]) => new Promise<BrowserFetchResult>((r) => (release = r)));
+    const fetchNow = vi.fn((_sites: Array<Notice["source"]>) => new Promise<BrowserFetchResult>((r) => (release = r)));
     const s = setup(fetchNow, ["linear", "notion"]);
     s.button.click();
     expect(fetchNow).toHaveBeenLastCalledWith(["linear", "notion"]);

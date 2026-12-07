@@ -15,8 +15,8 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 
 /** 終わり方をテストから決められる、にせの pi */
 function setup() {
-  const calls: { target: PiUpdateTarget; output: (chunk: string) => void; finish: (result: PiCommandResult) => void; fail: (err: unknown) => void }[] = [];
-  const logs: { level: "info" | "error"; entry: PiUpdateLogEntry }[] = [];
+  const calls: Array<{ target: PiUpdateTarget; output: (chunk: string) => void; finish: (result: PiCommandResult) => void; fail: (err: unknown) => void }> = [];
+  const logs: Array<{ level: "info" | "error"; entry: PiUpdateLogEntry }> = [];
   let time = 1_000;
   let id = 0;
   const handle = createPiUpdateApi({
@@ -153,7 +153,7 @@ describe("Pi の更新の API", () => {
 
   it("同じ入れ物を渡して作り直した API でも、実行中の更新が見え、2つ目を走らせない(dev サーバーの再読み込み)", async () => {
     const store: PiUpdateStore = { current: null };
-    const finishes: ((r: PiCommandResult) => void)[] = [];
+    const finishes: Array<(r: PiCommandResult) => void> = [];
     const make = () => createPiUpdateApi({ store, runUpdate: () => new Promise((r) => finishes.push(r)), newId: () => `run-${finishes.length + 1}` });
     const first = make();
     await first(request("POST", "/update", { target: "self" }));

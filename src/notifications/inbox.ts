@@ -13,7 +13,7 @@ export interface NoticeItem {
 }
 
 export class NotificationInbox {
-  private notices: Notice[] = [];
+  private notices: Array<Notice> = [];
   private readonly arrived = new Set<string>();
   private readonly converted = new Set<string>();
   private readonly listeners = new Set<() => void>();
@@ -23,7 +23,7 @@ export class NotificationInbox {
   }
 
   /** 既にある通知を取り込む。新着扱いにはしない。取り込みより先に届いた通知は先頭に残す */
-  load(notices: Notice[]): void {
+  load(notices: Array<Notice>): void {
     const arrived = this.notices.filter((n) => this.arrived.has(n.id));
     const ids = new Set(arrived.map((n) => n.id));
     this.notices = [...arrived, ...notices.filter((n) => !ids.has(n.id))];
@@ -52,7 +52,7 @@ export class NotificationInbox {
     this.emit();
   }
 
-  items(): NoticeItem[] {
+  items(): Array<NoticeItem> {
     return this.notices.map((notice) => {
       const arrived = this.arrived.has(notice.id);
       const converted = this.converted.has(notice.id);
@@ -64,7 +64,7 @@ export class NotificationInbox {
     return this.items().filter((i) => i.unread).length;
   }
 
-  convertedIds(): string[] {
+  convertedIds(): Array<string> {
     return [...this.converted];
   }
 
