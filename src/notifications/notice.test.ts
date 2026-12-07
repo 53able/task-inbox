@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Notice, noticeToTaskBlock, relativeTimeLabel } from "./notice";
+import { noticeToTaskBlock, relativeTimeLabel } from "./notice";
+import type { Notice } from "./notice";
 
 const base: Notice = {
   id: "x",

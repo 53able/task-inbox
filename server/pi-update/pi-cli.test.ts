@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type PiChild, type SpawnPi, createPiCli, piEnv, withoutLocalBins } from "./pi-cli.ts";
+import { createPiCli, piEnv, withoutLocalBins } from "./pi-cli.ts";
+import type { PiChild, SpawnPi } from "./pi-cli.ts";
 
 /** にせの子プロセス。出力と終わり方をテストから決める */
 function fakeSpawn() {

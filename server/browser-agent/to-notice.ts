@@ -3,7 +3,8 @@
 import type { Notice } from "../../src/notifications/notice.ts";
 import type { NoticeExclusion } from "../../src/browser-fetch-contract.ts";
 import { calendarExclusion } from "./calendar-window.ts";
-import { SITE, type Site, isAllowedUrl, isSite, safeUrl } from "./sites.ts";
+import { SITE, isAllowedUrl, isSite, safeUrl } from "./sites.ts";
+import type { Site } from "./sites.ts";
 import { replaceInvisible } from "./text.ts";
 
 export interface ReportedNotice {

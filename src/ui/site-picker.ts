@@ -1,7 +1,8 @@
 // 通知を取得するサイトの選択。「通知を取得」の横のチップで、その場で切り替えて保存する(確認・保存ボタンなし)。
 // 選択はこのブラウザに保存する。保存できない環境(プライベートブラウズなど)でも、画面上の選択で取得はできる。
 
-import { NOTICE_SOURCES, type NoticeSource, SOURCE_LABEL } from "../notifications/notice";
+import { NOTICE_SOURCES, SOURCE_LABEL } from "../notifications/notice";
+import type { NoticeSource } from "../notifications/notice";
 import type { SafeStorage } from "../storage";
 
 const STORAGE_KEY = "task-notify:fetch-sites";

@@ -3,8 +3,10 @@
 
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { BrowserError, type Browser, type PageLink, type PageView } from "./browser.ts";
-import { SITE, type Site, isLoginPage, isPending, nextUrl } from "./sites.ts";
+import { BrowserError } from "./browser.ts";
+import type { Browser, PageLink, PageView } from "./browser.ts";
+import { SITE, isLoginPage, isPending, nextUrl } from "./sites.ts";
+import type { Site } from "./sites.ts";
 
 /** スクリプトを ego-browser に渡して出力を返す。signal で中止したら子プロセスも止める */
 export type EgoRunner = (script: string, signal?: AbortSignal) => Promise<string>;

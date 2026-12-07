@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from "vitest";
 import { createSafeStorage } from "../storage";
-import { type SiteStorage, createSitePicker, loadSites } from "./site-picker";
+import { createSitePicker, loadSites } from "./site-picker";
+import type { SiteStorage } from "./site-picker";
 
 const memory = (init: Record<string, string> = {}) => {
   const m = new Map(Object.entries(init));

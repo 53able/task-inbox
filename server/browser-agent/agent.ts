@@ -1,15 +1,19 @@
 // 1回の「通知を取得」: Pi のエージェントにブラウザの道具を渡して読み取らせ、報告を検証して通知にする。
 // モデルと呼び出し方(サブスクリプションの認証込み)は外から渡す。
 
-import { Agent, type StreamFn } from "@earendil-works/pi-agent-core";
+import { Agent } from "@earendil-works/pi-agent-core";
+import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { FetchFailureCode, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import type { ObserveSite } from "./api.ts";
 import { observeAiCalls } from "./ai-observation.ts";
-import { type Browser, BrowserError } from "./browser.ts";
+import { BrowserError } from "./browser.ts";
+import type { Browser } from "./browser.ts";
 import { CALENDAR_WINDOW_MS } from "./calendar-window.ts";
 import { copyAiModel, DIAGNOSTIC_TOOLS } from "./diagnostics.ts";
-import { AgentRunError, type FetchResult } from "./errors.ts";
-import { SITE, SITES, type Site } from "./sites.ts";
+import { AgentRunError } from "./errors.ts";
+import type { FetchResult } from "./errors.ts";
+import { SITE, SITES } from "./sites.ts";
+import type { Site } from "./sites.ts";
 import { createBrowserTools, PROMPT_VERSION, systemPrompt } from "./tools.ts";
 import { reportedToNotices } from "./to-notice.ts";
 

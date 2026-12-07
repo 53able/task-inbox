@@ -1,7 +1,8 @@
 // ローカルサーバーの「Pi の更新」の API(/api/pi/update)を呼ぶ。
 
 import type { PiUpdateStatusResponse, PiUpdateTarget } from "../pi-update-contract";
-import { type Fetch, createLocalApiCaller } from "./local-api";
+import { createLocalApiCaller } from "./local-api";
+import type { Fetch } from "./local-api";
 
 export interface PiUpdateApi {
   /** 最後の更新の状態(実行中か、終わったもの) */

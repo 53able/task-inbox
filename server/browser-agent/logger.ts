@@ -1,5 +1,6 @@
 import fs from "node:fs";
-import pino, { type DestinationStream, type Logger } from "pino";
+import pino from "pino";
+import type { DestinationStream, Logger } from "pino";
 
 export type NotificationLogger = Pick<Logger, "info" | "warn" | "error">;
 

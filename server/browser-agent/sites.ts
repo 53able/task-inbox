@@ -1,7 +1,8 @@
 // 通知を読みに行くサイトの表。AI が開けるのはここに書いたページだけで、URL・押すボタンは AI ではなくこのコードが決める。
 // サイトの画面仕様が変わったときは、この表だけを直す。
 
-import { NOTICE_SOURCES, type NoticeSource } from "../../src/notifications/notice.ts";
+import { NOTICE_SOURCES } from "../../src/notifications/notice.ts";
+import type { NoticeSource } from "../../src/notifications/notice.ts";
 
 export type Site = NoticeSource;
 

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Notice } from "../notifications/notice";
 import { NotificationInbox } from "../notifications/inbox";
-import { type BrowserFetchResult, createBrowserNoticesApi, createBrowserNotificationSource } from "./browser-notification-source";
+import { createBrowserNoticesApi, createBrowserNotificationSource } from "./browser-notification-source";
+import type { BrowserFetchResult } from "./browser-notification-source";
 
 const n = (id: string, extra: Partial<Notice> = {}): Notice => ({ id, source: "slack", title: id, detail: "d", url: "https://app.slack.com/x", receivedAt: 1, ...extra });
 

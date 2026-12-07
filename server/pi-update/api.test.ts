@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PiUpdateRun, PiUpdateTarget } from "../../src/pi-update-contract.ts";
 import type { ApiRequest } from "../http/local-guard.ts";
-import { type PiCommandResult, type PiUpdateLogEntry, type PiUpdateStore, createPiUpdateApi } from "./api.ts";
+import { createPiUpdateApi } from "./api.ts";
+import type { PiCommandResult, PiUpdateLogEntry, PiUpdateStore } from "./api.ts";
 
 const request = (method: string, path: string, query: Record<string, string> = {}, headers: Record<string, string> = {}): ApiRequest => ({
   remoteAddress: "127.0.0.1",

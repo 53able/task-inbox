@@ -2,10 +2,12 @@
 // クリック・文字入力・任意の URL・ページ内のスクリプト実行は渡さない(ページの文章による指示の乗っ取り対策)。
 
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
-import { Type, type TProperties } from "typebox";
+import { Type } from "typebox";
+import type { TProperties } from "typebox";
 import type { SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import type { Browser, PageLink, PageView } from "./browser.ts";
-import { SITE, SITES, type Site, isAllowedUrl, safeUrl } from "./sites.ts";
+import { SITE, SITES, isAllowedUrl, safeUrl } from "./sites.ts";
+import type { Site } from "./sites.ts";
 import type { SiteStatus } from "./errors.ts";
 import type { ReportedNotice } from "./to-notice.ts";
 

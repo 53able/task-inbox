@@ -4,11 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { FetchDiagnostic, FetchResponse } from "../../src/browser-fetch-contract.ts";
 import { runBrowserAgent } from "./agent.ts";
 import { pickModel } from "./models.ts";
-import { createBrowserApi as createApi, type BrowserApiDeps } from "./api.ts";
+import { createBrowserApi as createApi } from "./api.ts";
+import type { BrowserApiDeps } from "./api.ts";
 import { AgentRunError, ModelUnavailableError } from "./errors.ts";
-import { type Browser, BrowserError, type PageView } from "./browser.ts";
+import { BrowserError } from "./browser.ts";
+import type { Browser, PageView } from "./browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
-import { createNotificationLogger, type NotificationLogger } from "./logger.ts";
+import { createNotificationLogger } from "./logger.ts";
+import type { NotificationLogger } from "./logger.ts";
 import type { Site } from "./sites.ts";
 import { PROMPT_VERSION } from "./tools.ts";
 

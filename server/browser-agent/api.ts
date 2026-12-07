@@ -1,13 +1,17 @@
 // ブラウザ向けの API(/api/browser/*)。「通知を取得」を受けて1回分の読み取りを走らせ、結果を返す。HTTP サーバーの種類に依存しない。
 
 import type { FetchDiagnostic, FetchErrorCode, FetchFailureCode, FetchResponse, ModelListResponse, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
-import { type ApiRequest, type ApiResponse, guard, json } from "../http/local-guard.ts";
+import { guard, json } from "../http/local-guard.ts";
+import type { ApiRequest, ApiResponse } from "../http/local-guard.ts";
 import { BrowserError } from "./browser.ts";
 import { copySiteDiagnostic, emptyAiDiagnostic } from "./diagnostics.ts";
-import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { AgentRunError, ModelUnavailableError } from "./errors.ts";
+import type { FetchResult } from "./errors.ts";
 import { isModelName } from "./models.ts";
-import { createNotificationLogger, reportNotificationLogFailure, type NotificationLogger } from "./logger.ts";
-import { SITES, type Site, parseSiteList } from "./sites.ts";
+import { createNotificationLogger, reportNotificationLogFailure } from "./logger.ts";
+import type { NotificationLogger } from "./logger.ts";
+import { SITES, parseSiteList } from "./sites.ts";
+import type { Site } from "./sites.ts";
 
 export const API_PREFIX = "/api/browser";
 const DIAGNOSTIC_LIMIT = 20;

@@ -3,9 +3,11 @@
 import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { Plugin } from "vite";
 import { apiPlugin } from "../http/api-middleware.ts";
-import { type AgentModel, runBrowserAgent } from "./agent.ts";
+import { runBrowserAgent } from "./agent.ts";
+import type { AgentModel } from "./agent.ts";
 import { API_PREFIX, createBrowserApi } from "./api.ts";
-import { createEgoBrowser, type Destinations, spawnEgoBrowser } from "./ego-browser.ts";
+import { createEgoBrowser, spawnEgoBrowser } from "./ego-browser.ts";
+import type { Destinations } from "./ego-browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
 import { ModelUnavailableError } from "./errors.ts";
 import { describeModels, pickModel, PREFERRED_MODELS } from "./models.ts";

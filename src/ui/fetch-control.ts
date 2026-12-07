@@ -3,7 +3,8 @@
 import type { BrowserFetchResult } from "../adapters/browser-notification-source";
 import { LocalApiError } from "../adapters/local-api";
 import type { AiAuthenticationResult, AiCallDiagnostic, AiModelDiagnostic, DiagnosticTool, FetchDiagnostic, FetchErrorCode, NoticeExclusion, SiteFetchDiagnostic, SiteStatus } from "../browser-fetch-contract";
-import { NOTICE_SOURCES, type NoticeSource, SOURCE_LABEL } from "../notifications/notice";
+import { NOTICE_SOURCES, SOURCE_LABEL } from "../notifications/notice";
+import type { NoticeSource } from "../notifications/notice";
 import { h } from "./dom";
 
 const FAILED = "通知の取得に失敗しました。";

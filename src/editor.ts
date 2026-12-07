@@ -2,27 +2,13 @@
 // 正本はプレーンテキスト。カーソルがある行は生テキストを見せ、それ以外はウィジェット表示。
 
 import { minimalSetup } from "codemirror";
-import { EditorSelection, EditorState, Prec, type Range } from "@codemirror/state";
-import {
-  Decoration,
-  type DecorationSet,
-  EditorView,
-  ViewPlugin,
-  type ViewUpdate,
-  WidgetType,
-  keymap,
-} from "@codemirror/view";
+import { EditorSelection, EditorState, Prec } from "@codemirror/state";
+import type { Range } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, WidgetType, keymap } from "@codemirror/view";
+import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
-import {
-  DUE_RE,
-  PRIORITY_RE,
-  type Priority,
-  type Service,
-  isOverdue,
-  parseTasks,
-  planInsertUnderProject,
-  toISODate,
-} from "./tasks";
+import { DUE_RE, PRIORITY_RE, isOverdue, parseTasks, planInsertUnderProject, toISODate } from "./tasks";
+import type { Priority, Service } from "./tasks";
 import type { TaskDocument } from "./notifications/ports";
 
 const SERVICE_LABEL: Record<Service, string> = {

@@ -1,6 +1,7 @@
 // 期日カレンダーと選んだ日の期日一覧の描画。表示する月と選んだ日はここで持ち、タスクの行へ移る操作をコールバックで返す。
 
-import { type Task, isOverdue, toISODate } from "../tasks";
+import { isOverdue, toISODate } from "../tasks";
+import type { Task } from "../tasks";
 import { h } from "./dom";
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];

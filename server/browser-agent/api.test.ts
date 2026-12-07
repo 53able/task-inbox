@@ -2,8 +2,10 @@ import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { FetchDiagnostic, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import type { ApiRequest, ApiResponse } from "../http/local-guard.ts";
-import { createBrowserApi, type BrowserApiDeps } from "./api.ts";
-import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { createBrowserApi } from "./api.ts";
+import type { BrowserApiDeps } from "./api.ts";
+import { AgentRunError, ModelUnavailableError } from "./errors.ts";
+import type { FetchResult } from "./errors.ts";
 import { BrowserError } from "./browser.ts";
 import { createNotificationLogger } from "./logger.ts";
 

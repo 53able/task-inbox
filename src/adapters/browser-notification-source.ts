@@ -2,9 +2,11 @@
 // 自動では取りに行かず、fetchNow()(「通知を取得」ボタン)のときだけ取得する。
 
 import type { FetchDiagnostic, FetchResponse, FetchResult, ModelListResponse } from "../browser-fetch-contract";
-import { NOTICE_SOURCES, type Notice, type NoticeSource } from "../notifications/notice";
+import { NOTICE_SOURCES } from "../notifications/notice";
+import type { Notice, NoticeSource } from "../notifications/notice";
 import type { NotificationSource } from "../notifications/ports";
-import { type Fetch, createLocalApiCaller } from "./local-api";
+import { createLocalApiCaller } from "./local-api";
+import type { Fetch } from "./local-api";
 
 export type BrowserFetchResult = FetchResult & Partial<Pick<FetchResponse, "runId">> & {
   /** 取得中に一覧を初期データに戻したため、結果を捨てた */

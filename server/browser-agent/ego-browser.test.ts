@@ -1,7 +1,9 @@
-import { type HTMLElement, Window } from "happy-dom";
+import { Window } from "happy-dom";
+import type { HTMLElement } from "happy-dom";
 import { describe, expect, it } from "vitest";
 import { BrowserError } from "./browser.ts";
-import { createEgoBrowser, type Destinations, parseResult } from "./ego-browser.ts";
+import { createEgoBrowser, parseResult } from "./ego-browser.ts";
+import type { Destinations } from "./ego-browser.ts";
 
 const MARK = "@@TEST_MARK@@";
 const view = (url: string, spaceId = 7, extra: object = {}) => `log line\n${MARK}${JSON.stringify({ spaceId, url, text: "page", links: [{ text: "a", href: "https://app.slack.com/x" }, { bad: 1 }], ...extra })}\n`;

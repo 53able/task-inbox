@@ -2,7 +2,8 @@
 // 更新は数十秒〜数分かかるので、要求はすぐに返し、画面は GET で状態を確かめる(待っている間も他の操作を止めない)。
 
 import type { PiUpdateErrorCode, PiUpdateFailure, PiUpdateRun, PiUpdateStatusResponse, PiUpdateTarget } from "../../src/pi-update-contract.ts";
-import { type ApiRequest, type ApiResponse, guard, json } from "../http/local-guard.ts";
+import { guard, json } from "../http/local-guard.ts";
+import type { ApiRequest, ApiResponse } from "../http/local-guard.ts";
 import { appendTail, toDisplayOutput } from "./output.ts";
 
 export const PI_API_PREFIX = "/api/pi";
