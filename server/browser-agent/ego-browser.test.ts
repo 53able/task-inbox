@@ -6,7 +6,7 @@ import { createEgoBrowser, parseResult } from "./ego-browser.ts";
 import type { Destinations } from "./ego-browser.ts";
 
 const MARK = "@@TEST_MARK@@";
-const view = (url: string, spaceId = 7, extra: object = {}) => `log line\n${MARK}${JSON.stringify({ spaceId, url, text: "page", links: [{ text: "a", href: "https://app.slack.com/x" }, { bad: 1 }], ...extra })}\n`;
+const view = (url: string, spaceId = 7, extra: { focus?: boolean; ready?: boolean } = {}) => `log line\n${MARK}${JSON.stringify({ spaceId, url, text: "page", links: [{ text: "a", href: "https://app.slack.com/x" }, { bad: 1 }], ...extra })}\n`;
 const created = (spaceId = 7) => `${MARK}${JSON.stringify({ spaceId })}\n`;
 
 /** 作業スペースの作成・ページの操作・片付けを、渡した URL の順に返す偽の ego-browser */

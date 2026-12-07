@@ -66,7 +66,13 @@ export function describeView(v: PageView): string {
   ].join("\n");
 }
 
-const text = (t: string, details: object = {}): AgentToolResult<object> => ({ content: [{ type: "text", text: t }], details });
+/** 道具の結果に添える詳細(開いたページのサイトとログインの要否) */
+interface ToolDetails {
+  site?: Site;
+  loginRequired?: boolean;
+}
+
+const text = (t: string, details: ToolDetails = {}): AgentToolResult<ToolDetails> => ({ content: [{ type: "text", text: t }], details });
 
 /** 道具を作る。sites は取得するサイト(AI はこの中しか開けず、報告もこの中だけ) */
 export interface BrowserTools {
