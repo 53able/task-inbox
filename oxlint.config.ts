@@ -31,7 +31,6 @@ export default defineConfig({
     'unicorn/consistent-function-scoping': 'off', // 25件
     'unicorn/no-useless-promise-resolve-reject': 'off', // 12件
     'unicorn/prefer-at': 'off', // 1件
-    'unicorn/prefer-number-properties': 'off', // 4件
     'unicorn/prefer-set-has': 'off', // 2件
   },
   overrides: [

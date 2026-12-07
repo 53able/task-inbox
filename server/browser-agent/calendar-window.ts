@@ -5,15 +5,15 @@ export const CALENDAR_WINDOW_MS = 24 * 60 * 60 * 1000;
 const TIMESTAMP = /^(\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d)(?::([0-5]\d)(?:\.(\d{1,3}))?)?(Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/;
 
 function parseTimestamp(value: string | undefined): number {
-  if (typeof value !== "string") return NaN;
+  if (typeof value !== "string") return Number.NaN;
   const match = TIMESTAMP.exec(value);
-  if (!match || match[0] !== value) return NaN;
+  if (!match || match[0] !== value) return Number.NaN;
   const [, minutes, seconds = "00", fraction = "", offset] = match;
   // -00:00 は UTC オフセットが不明。Date.parse は不正な日付を繰り上げるため暦日も確認する。
-  if (offset === "-00:00") return NaN;
+  if (offset === "-00:00") return Number.NaN;
   const local = `${minutes}:${seconds}.${fraction.padEnd(3, "0")}`;
   const civil = new Date(`${local}Z`);
-  if (!Number.isFinite(civil.getTime()) || civil.toISOString() !== `${local}Z`) return NaN;
+  if (!Number.isFinite(civil.getTime()) || civil.toISOString() !== `${local}Z`) return Number.NaN;
   return Date.parse(`${local}${offset}`);
 }
 
