@@ -93,9 +93,9 @@ export function describeTiming(entry: SiteFetchDiagnostic): string | undefined {
   const aiMs = entry.ai?.totalDurationMs ?? calls.reduce((sum, call) => sum + call.durationMs, 0);
   const partial = entry.ai?.totalDurationMs === undefined && calls.length !== entry.ai?.callCount;
   const parts = [
-    tools.length && `ブラウザ操作 ${seconds(browserMs)}(${tools.map((tool) => `${TOOLS[tool]} ${seconds(entry.toolDurationMs![tool]!)}`).join("・")})`,
+    tools.length && `ブラウザ操作 ${seconds(browserMs)}(${tools.map((tool) => `${TOOLS[tool]} ${seconds(entry.toolDurationMs?.[tool] ?? 0)}`).join("・")})`,
     // 診断に残る呼び出しは直近の分だけなので、全体の回数と違えば「直近」と添える
-    calls.length && `AI ${seconds(aiMs)}(${partial ? `直近${calls.length}` : entry.ai!.callCount}回)`,
+    calls.length && `AI ${seconds(aiMs)}(${partial ? `直近${calls.length}` : entry.ai?.callCount ?? calls.length}回)`,
   ].filter(Boolean);
   return parts.length ? `時間の内訳 ${parts.join(" ・ ")}` : undefined;
 }

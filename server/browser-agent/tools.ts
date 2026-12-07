@@ -35,8 +35,9 @@ export function visibleLinks(v: PageView): Array<PageLink> {
   const out = new Map<string, string>();
   for (const l of v.links) {
     if (out.size >= MAX_LINKS) break;
-    if (!isAllowedUrl(v.site, l.href)) continue;
-    const href = safeUrl(l.href)!.href;
+    const url = isAllowedUrl(v.site, l.href) ? safeUrl(l.href) : null;
+    if (!url) continue;
+    const href = url.href;
     if (!out.has(href)) out.set(href, l.text.replaceAll(/\s+/g, " ").slice(0, 80));
   }
   return [...out].map(([href, text]) => ({ href, text }));
