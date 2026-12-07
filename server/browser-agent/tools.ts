@@ -70,6 +70,8 @@ const text = (t: string, details: object = {}): AgentToolResult<object> => ({ co
 
 /** 道具を作る。sites は取得するサイト(AI はこの中しか開けず、報告もこの中だけ) */
 export interface BrowserTools {
+  // pi-agent-core の Agent が道具を AgentTool<any>[] で受け取る(引数の型が道具ごとに違う)
+  // oxlint-disable-next-line typescript/no-explicit-any
   tools: Array<AgentTool<any>>;
   collected: Collected;
 }
@@ -119,6 +121,7 @@ export function createBrowserTools(browser: Browser, sites: ReadonlyArray<Site> 
     }
   };
 
+  // oxlint-disable-next-line typescript/no-explicit-any -- 上の BrowserTools と同じ理由
   const tools: Array<AgentTool<any>> = [
     {
       name: "open_site",

@@ -17,7 +17,6 @@ export default defineConfig({
     'quality/no-object-parameters': 'off', // 3件
     'quality/no-unknown-returns': 'off', // 5件
     'quality/no-unsafe-dictionary-type': 'off', // 6件
-    'typescript/no-explicit-any': 'off', // 2件
     // 型情報を使うルール(件数は CI で確認)
     'typescript/no-misused-promises': 'off', // 3件
     'typescript/no-unnecessary-type-assertion': 'off', // 5件
