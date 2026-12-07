@@ -50,14 +50,14 @@ describe("pi コマンドで更新する", () => {
 
   it("PATH からプロジェクトの node_modules/.bin を除く(pnpm dev が足す、同梱の Pi の pi を動かさない)", () => {
     expect(withoutLocalBins("/work/app/node_modules/.bin:/work/app/node_modules/.pnpm/node_modules/.bin/:/usr/local/bin:/usr/bin", ":")).toBe("/usr/local/bin:/usr/bin");
-    expect(withoutLocalBins("C:\\app\\node_modules\\.bin;C:\\nodejs", ";")).toBe("C:\\nodejs");
+    expect(withoutLocalBins(String.raw`C:\app\node_modules\.bin;C:\nodejs`, ";")).toBe(String.raw`C:\nodejs`);
     // 名前が似ているだけのフォルダーは残す
     expect(withoutLocalBins("/opt/node_modules/.bin-tools:/opt/my.bin:/usr/bin", ":")).toBe("/opt/node_modules/.bin-tools:/opt/my.bin:/usr/bin");
   });
 
   it("子プロセスの環境は、PATH(大文字小文字を問わない)だけを書き換え、ほかは引き継ぐ", () => {
     expect(piEnv({ PATH: "/a/node_modules/.bin:/usr/bin", HOME: "/home/x" }, ":")).toEqual({ PATH: "/usr/bin", HOME: "/home/x", NO_COLOR: "1", FORCE_COLOR: "0" });
-    expect(piEnv({ Path: "C:\\a\\node_modules\\.bin;C:\\nodejs" }, ";").Path).toBe("C:\\nodejs");
+    expect(piEnv({ Path: String.raw`C:\a\node_modules\.bin;C:\nodejs` }, ";").Path).toBe(String.raw`C:\nodejs`);
   });
 
   it("起動するときの PATH に node_modules/.bin を残さない", () => {

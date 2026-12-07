@@ -103,7 +103,7 @@ describe("ego lite のブラウザ", () => {
     expect(panel.slice(0, panel.indexOf("const snap ="))).not.toContain("e.innerText");
     // パネルがもう開いていれば押さない。読むのはパネルの見出しの行から、リンクはパネルの中から
     expect(panel).toContain("opened.test(await page.snapshot())");
-    expect(panel).toContain('const focus = new RegExp("^\\\\s*-?\\\\s*region');
+    expect(panel).toContain(String.raw`const focus = new RegExp("^\\s*-?\\s*region`);
     expect(panel).toContain('const region = {"source":"^(受信トレイ|Inbox)$"');
   });
 
