@@ -103,6 +103,8 @@ function loadNotices(): void {
       if (seq === loadSeq) inbox.load(notices);
     })
     .catch((err: unknown) => {
+      // 画面に出す場所がない読み込みの失敗を、開発者が気づけるよう残す
+      // oxlint-disable-next-line no-console
       if (seq === loadSeq) console.warn("通知の取得に失敗しました", err);
     });
 }
