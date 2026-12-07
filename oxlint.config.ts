@@ -12,7 +12,6 @@ export default defineConfig({
     'curly': ['error', 'multi-line'],
     // null と undefined をまとめて調べる == null だけは許す
     'eqeqeq': ['error', 'always', { null: 'ignore' }],
-    'no-control-regex': 'off', // 3件
     'no-promise-executor-return': 'off', // 23件
     'import/consistent-type-specifier-style': 'off', // 61件
     'quality/no-array-filter-map': 'off', // 3件
@@ -43,6 +42,8 @@ export default defineConfig({
   overrides: [
     // 共有設定が TypeScript のファイルで有効にし直すため、ここで一時的に無効にする(1件)
     { files: ['**/*.ts'], rules: { 'typescript/only-throw-error': 'off' } },
+    // 見えない文字・端末の制御列を取り除くための正規表現で、制御文字を意図して書いている
+    { files: ['server/browser-agent/text.ts', 'server/pi-update/output.ts'], rules: { 'no-control-regex': 'off' } },
     // テストは壊れた入力をわざと作るため、二重アサーションを許す
     { files: ['**/*.test.ts'], rules: { 'quality/no-chained-type-assertions': 'off' } },
   ],
