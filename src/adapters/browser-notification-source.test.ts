@@ -115,4 +115,13 @@ describe("ブラウザで取る通知元", () => {
       { method: "GET", credentials: "same-origin", headers: { "X-Task-Notify": "1" } },
     ]);
   });
+
+  it("200 でも形の違う応答は取得の失敗にする。正しい空の一覧は0件として扱う", async () => {
+    const json = (body: unknown) => async () => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+    const fetchWith = (body: unknown) => createBrowserNotificationSource(createBrowserNoticesApi(json(body))).fetchNow(["slack"]);
+    await expect(fetchWith({})).rejects.toMatchObject({ code: "unknown" });
+    await expect(fetchWith({ runId: "r", notices: [], sites: null })).rejects.toMatchObject({ code: "unknown", runId: "r" });
+    await expect(fetchWith({ runId: "r", notices: "x", sites: {} })).rejects.toMatchObject({ code: "unknown" });
+    await expect(fetchWith({ runId: "r", notices: [], sites: { slack: "ok" } })).resolves.toMatchObject({ notices: [], sites: { slack: "ok" } });
+  });
 });
