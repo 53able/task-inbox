@@ -28,7 +28,8 @@ function capture(deps: BrowserApiDeps) {
     api, lines,
     events: () => lines.map((line) => {
       expect(line.endsWith("\n")).toBe(true);
-      return JSON.parse(line);
+      const event: unknown = JSON.parse(line);
+      return event;
     }),
   };
 }
