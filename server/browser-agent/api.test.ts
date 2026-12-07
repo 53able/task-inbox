@@ -370,7 +370,7 @@ describe("時間の内訳", () => {
     const response = await api(req("POST", "/fetch", {}, { sites: "slack" }));
     const diagnostic = (await api(diag(getRunId(response)))).body as FetchDiagnostic;
     expect(diagnostic.sites.slack?.toolDurationMs).toEqual({ open_site: 4200, scroll: 800 });
-    expect(events()[0].sites).toEqual({ slack: { outcome: "completed", durationMs: 9000, browserMs: 5000, aiMs: 3500 } });
+    expect(events()[0]).toHaveProperty("sites", { slack: { outcome: "completed", durationMs: 9000, browserMs: 5000, aiMs: 3500 } });
   });
 
   it("AI の時間は、診断から外れた古い呼び出しも含む全体の合計をログに出す", async () => {
@@ -387,7 +387,7 @@ describe("時間の内訳", () => {
       },
     });
     await api(req("POST", "/fetch", {}, { sites: "slack" }));
-    expect(events()[0].sites.slack.aiMs).toBe(21_000);
+    expect(events()[0]).toHaveProperty("sites.slack.aiMs", 21_000);
   });
 });
 
