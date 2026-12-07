@@ -202,7 +202,7 @@ describe("通知を取得する1回分", () => {
 
   it("ブラウザが使えず、AI が報告せずに終わったら、ブラウザの失敗を返す", async () => {
     const f = fakeBrowser();
-    f.browser.open = async () => Promise.reject(new BrowserError("browser_unavailable"));
+    f.browser.open = async () => { throw new BrowserError("browser_unavailable"); };
     const { model, streamFn } = faux([
       fauxAssistantMessage(fauxToolCall("open_site", { site: "slack" }), { stopReason: "toolUse" }),
       fauxAssistantMessage("開けませんでした"),
@@ -244,7 +244,7 @@ describe("通知を取得する1回分", () => {
 
   it("どのサイトも開けなかったら、ブラウザの失敗をそのまま返す", async () => {
     const f = fakeBrowser();
-    f.browser.open = async () => Promise.reject(new BrowserError("browser_failed", "ego lite が起動していません"));
+    f.browser.open = async () => { throw new BrowserError("browser_failed", "ego lite が起動していません"); };
     const { model, streamFn } = faux([
       fauxAssistantMessage(fauxToolCall("open_site", { site: "slack" }), { stopReason: "toolUse" }),
       fauxAssistantMessage(fauxToolCall("report_notices", { notices: [] }), { stopReason: "toolUse" }),

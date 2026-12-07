@@ -58,7 +58,7 @@ describe("API ミドルウェア", () => {
   });
 
   it("API が投げたら 500 internal_error", async () => {
-    const mw = createApiMiddleware({ prefix: "/api/x", handle: async () => Promise.reject(new Error("bug")) });
+    const mw = createApiMiddleware({ prefix: "/api/x", handle: async () => { throw new Error("bug"); } });
     const out: Partial<Captured> = {};
     const req = Object.assign(Readable.from([]), { method: "GET", url: "/api/x/s", headers: { host: "localhost:5173" }, socket: { remoteAddress: "127.0.0.1" } }) as unknown as IncomingMessage;
     const res = { set statusCode(v: number) { out.status = v; }, setHeader: () => {}, end: (b?: string) => void (out.body = b) } as unknown as ServerResponse;

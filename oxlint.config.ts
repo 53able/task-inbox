@@ -29,7 +29,6 @@ export default defineConfig({
     'typescript/use-unknown-in-catch-callback-variable': 'off', // 2件
     'unicorn/catch-error-name': 'off', // 11件
     'unicorn/consistent-function-scoping': 'off', // 25件
-    'unicorn/no-useless-promise-resolve-reject': 'off', // 12件
     'unicorn/prefer-set-has': 'off', // 2件
   },
   overrides: [

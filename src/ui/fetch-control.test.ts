@@ -74,7 +74,7 @@ describe("「通知を取得」ボタン", () => {
   });
 
   it("選択を変えても、前回の結果や失敗の表示は消さない", async () => {
-    const s = setup(async () => Promise.reject(new LocalApiError("browser_unavailable")));
+    const s = setup(async () => { throw new LocalApiError("browser_unavailable"); });
     s.button.click();
     await vi.waitFor(() => expect(s.status.classList.contains("is-error")).toBe(true));
     s.select(["linear"]);
@@ -83,7 +83,7 @@ describe("「通知を取得」ボタン", () => {
   });
 
   it("全部外しても前回の失敗は消さずに理由を添え、選び直せば失敗の表示に戻る", async () => {
-    const s = setup(async () => Promise.reject(new LocalApiError("browser_unavailable")));
+    const s = setup(async () => { throw new LocalApiError("browser_unavailable"); });
     s.button.click();
     await vi.waitFor(() => expect(s.status.classList.contains("is-error")).toBe(true));
     s.select([]);
@@ -106,11 +106,11 @@ describe("「通知を取得」ボタン", () => {
   });
 
   it("失敗はエラー名に応じた案内を出し、知らないエラー名はそのまま出さない", async () => {
-    const s = setup(async () => Promise.reject(new LocalApiError("model_unavailable")));
+    const s = setup(async () => { throw new LocalApiError("model_unavailable"); });
     s.button.click();
     await vi.waitFor(() => expect(s.status.classList.contains("is-error")).toBe(true));
     expect(s.status.textContent).toMatch(/pi を起動し、\/login/);
-    const t = setup(async () => Promise.reject(new LocalApiError("<img src=x>")));
+    const t = setup(async () => { throw new LocalApiError("<img src=x>"); });
     t.button.click();
     await vi.waitFor(() => expect(t.status.textContent).toBe("通知の取得に失敗しました。"));
   });
@@ -122,7 +122,7 @@ describe("「通知を取得」ボタン", () => {
     ["busy", /別の取得が実行中/],
     ["internal_error", /^通知の取得に失敗しました。$/],
   ])("エラー名 %s には決まった案内を出す", async (code, text) => {
-    const s = setup(async () => Promise.reject(new LocalApiError(code)));
+    const s = setup(async () => { throw new LocalApiError(code); });
     s.button.click();
     await vi.waitFor(() => expect(s.status.classList.contains("is-error")).toBe(true));
     expect(s.status.textContent).toMatch(text);

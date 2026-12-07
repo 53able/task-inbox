@@ -17,7 +17,7 @@ describe("通知元の統合", () => {
 
   it("一部が失敗しても残りを返し、失敗を知らせる", async () => {
     const errors: Array<unknown> = [];
-    const s = combineNotificationSources([fixed(async () => [n("a", 1)]), fixed(async () => Promise.reject(new Error("x")))], {
+    const s = combineNotificationSources([fixed(async () => [n("a", 1)]), fixed(async () => { throw new Error("x"); })], {
       onError: (e) => errors.push(e),
     });
     expect((await s.load()).map((x) => x.id)).toEqual(["a"]);
@@ -25,7 +25,7 @@ describe("通知元の統合", () => {
   });
 
   it("すべて失敗したら投げる", async () => {
-    const s = combineNotificationSources([fixed(async () => Promise.reject(new Error("x")))]);
+    const s = combineNotificationSources([fixed(async () => { throw new Error("x"); })]);
     await expect(s.load()).rejects.toThrow("x");
   });
 

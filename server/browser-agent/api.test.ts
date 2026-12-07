@@ -157,7 +157,7 @@ describe("通知の取得 API", () => {
     [new AgentRunError("timeout"), 504, "timeout"],
     [new Error("bug"), 500, "internal_error"],
   ])("失敗 %s はエラー名と実行IDを返す", async (err, status, error) => {
-    const { api, events, lines } = capture({ fetchNotices: async () => Promise.reject(err) });
+    const { api, events, lines } = capture({ fetchNotices: async () => { throw err; } });
     const response = await api(req("POST", "/fetch"));
     const runId = getRunId(response);
     expect(response).toEqual({ status, body: { error, runId: expect.any(String) } });

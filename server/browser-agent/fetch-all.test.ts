@@ -41,7 +41,7 @@ describe("サイトを同時に読んでまとめる", () => {
 
   it("すべてのサイトが失敗したら、最初のサイトの失敗を投げる", async () => {
     const first = new BrowserError("browser_unavailable");
-    await expect(fetchAllSites(["slack", "calendar"], async (s) => Promise.reject(s === "slack" ? first : new Error("x")))).rejects.toBe(first);
+    await expect(fetchAllSites(["slack", "calendar"], async (s) => { throw s === "slack" ? first : new Error("x"); })).rejects.toBe(first);
   });
 
   it("ログインが必要なサイトはその状態を返す。他のサイトの通知・同じ id は受け付けない", async () => {
