@@ -25,7 +25,7 @@ function resolve(fromPath: string, spec: string): string | null {
   const parts = fromPath.replace(/^\.\//, "").split("/").slice(0, -1);
   for (const seg of spec.split("/")) {
     if (seg === "..") {
-      if (parts.length === 0 || parts[parts.length - 1] === "..") parts.push("..");
+      if (parts.length === 0 || parts.at(-1) === "..") parts.push("..");
       else parts.pop();
     }
     else if (seg !== ".") parts.push(seg);
