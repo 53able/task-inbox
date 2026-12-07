@@ -17,15 +17,13 @@ export default defineConfig({
     'quality/no-conditional-empty-object-spread': 'off',
     // 無効のまま: 6件とも、外から届く JSON と catch した値を形の検査の前に読む境界。検査のあとは名前付きの型で返している
     'quality/no-unsafe-dictionary-type': 'off',
-    // 型情報を使うルール(件数は CI で確認)
-    'typescript/no-unsafe-type-assertion': 'off', // 78件
     // 無効のまま: 補助関数を使う場所(テスト・組み立て関数)の近くに置く書き方を保つ。外へ出すと読む場所が離れる
     'unicorn/consistent-function-scoping': 'off',
   },
   overrides: [
     // 見えない文字・端末の制御列を取り除くための正規表現で、制御文字を意図して書いている
     { files: ['server/browser-agent/text.ts', 'server/pi-update/output.ts'], rules: { 'no-control-regex': 'off' } },
-    // テストは壊れた入力をわざと作るため、二重アサーションを許す
-    { files: ['**/*.test.ts'], rules: { 'quality/no-chained-type-assertions': 'off' } },
+    // テストは壊れた入力や偽の依存をわざと作るため、型アサーション(二重のものも)を許す
+    { files: ['**/*.test.ts'], rules: { 'quality/no-chained-type-assertions': 'off', 'typescript/no-unsafe-type-assertion': 'off' } },
   ],
 });

@@ -20,8 +20,8 @@ export function createDemoNotificationSource(opts: {
   // キューと購読者は通知元に1つだけ持つ。購読者が複数でも F9 1回で同じ1件を配る
   let queue = [...INCOMING];
   const listeners = new Set<(n: Notice) => void>();
-  const onKey = (e: Event) => {
-    if ((e as KeyboardEvent).key !== "F9") return;
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key !== "F9") return;
     e.preventDefault();
     const next = queue.shift();
     if (!next) return;

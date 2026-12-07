@@ -36,19 +36,19 @@ const START_ERRORS: Record<PiUpdateErrorCode, string> = {
   unknown: START_FAILED,
 };
 // サーバーから届くエラー名は契約の外の値もありうる(そのまま画面に出さない)
+const isStartError = (code: string): code is PiUpdateErrorCode => Object.hasOwn(START_ERRORS, code);
 const describeStartError = (err: unknown) => {
   const code = err instanceof LocalApiError ? err.code : "unknown";
-  return Object.hasOwn(START_ERRORS, code) ? START_ERRORS[code as PiUpdateErrorCode] : START_FAILED;
+  return isStartError(code) ? START_ERRORS[code] : START_FAILED;
 };
 
 const seconds = (ms: number | undefined) => (ms === undefined ? "" : `(${Math.max(1, Math.round(ms / 1000))}秒)`);
 
-const isRun = (value: unknown): value is PiUpdateRun => {
-  const o = value as Record<string, unknown> | null;
-  return typeof o === "object" && o !== null && typeof o.runId === "string"
-    && (o.target === "self" || o.target === "extensions")
-    && (o.state === "running" || o.state === "succeeded" || o.state === "failed");
-};
+const isRun = (value: unknown): value is PiUpdateRun =>
+  typeof value === "object" && value !== null
+  && "runId" in value && typeof value.runId === "string"
+  && "target" in value && (value.target === "self" || value.target === "extensions")
+  && "state" in value && (value.state === "running" || value.state === "succeeded" || value.state === "failed");
 
 export function createPiUpdateControl(
   root: {

@@ -19,8 +19,11 @@ export const SOURCE_LABEL: Record<NoticeSource, string> = {
   calendar: "カレンダー",
 };
 
+/** 値が通知元の名前か */
+export const isNoticeSource = (value: unknown): value is NoticeSource => typeof value === "string" && Object.hasOwn(SOURCE_LABEL, value);
+
 /** 通知元の並び順(画面の表示順・取得するサイトの順) */
-export const NOTICE_SOURCES: ReadonlyArray<NoticeSource> = Object.keys(SOURCE_LABEL) as Array<NoticeSource>;
+export const NOTICE_SOURCES: ReadonlyArray<NoticeSource> = Object.keys(SOURCE_LABEL).filter(isNoticeSource);
 
 /** 通知からタスク記法のブロック(タスク行 + 概要 + 通知元URL)を作る */
 export function noticeToTaskBlock(n: Notice): string {

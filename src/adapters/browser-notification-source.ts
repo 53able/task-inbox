@@ -2,7 +2,7 @@
 // 自動では取りに行かず、fetchNow()(「通知を取得」ボタン)のときだけ取得する。
 
 import type { FetchDiagnostic, FetchResponse, FetchResult, ModelListResponse } from "../browser-fetch-contract";
-import { NOTICE_SOURCES } from "../notifications/notice";
+import { isNoticeSource } from "../notifications/notice";
 import type { Notice, NoticeSource } from "../notifications/notice";
 import type { NotificationSource } from "../notifications/ports";
 import { createLocalApiCaller } from "./local-api";
@@ -31,16 +31,14 @@ export function createBrowserNoticesApi(fetchImpl?: Fetch) {
   };
 }
 
-const isNotice = (n: unknown): n is Notice => {
-  const o = n as Record<string, unknown> | null;
-  return (
-    typeof o === "object" && o !== null &&
-    ["id", "title", "detail", "url"].every((k) => typeof o[k] === "string") &&
-    NOTICE_SOURCES.includes(o.source as NoticeSource) &&
-    typeof o.receivedAt === "number" &&
-    /^https:\/\//.test(o.url as string)
-  );
-};
+const isNotice = (n: unknown): n is Notice =>
+  typeof n === "object" && n !== null &&
+  "id" in n && typeof n.id === "string" &&
+  "title" in n && typeof n.title === "string" &&
+  "detail" in n && typeof n.detail === "string" &&
+  "url" in n && typeof n.url === "string" && /^https:\/\//.test(n.url) &&
+  "source" in n && isNoticeSource(n.source) &&
+  "receivedAt" in n && typeof n.receivedAt === "number";
 
 export interface BrowserNotificationSource extends NotificationSource {
   /** sites のサイトを1回取得し、届いた通知を購読者に渡す。結果(サイトごとの状態)も返す。model は使うモデル(省くとサーバーの既定) */

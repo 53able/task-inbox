@@ -1,6 +1,11 @@
 // タスク文書(プレーンテキスト)のパーサ。エディタ装飾・カレンダー・件数表示の共通の正本。
 
 export type Priority = "high" | "mid" | "low";
+
+const PRIORITIES: ReadonlySet<string> = new Set<Priority>(["high", "mid", "low"]);
+/** 文字列が優先度の印(high・mid・low)か */
+export const isPriority = (value: string | undefined): value is Priority => value !== undefined && PRIORITIES.has(value);
+
 export type Service = "slack" | "linear" | "notion" | "claude" | "link";
 
 export interface LinkRef {
@@ -80,7 +85,8 @@ export function parseTasks(doc: string): Array<Task> {
     const head = TASK_RE.exec(text);
     if (head) {
       const rest = head[2];
-      const priority = (PRIORITY_RE.exec(rest)?.[2] as Priority | undefined) ?? null;
+      const mark = PRIORITY_RE.exec(rest)?.[2];
+      const priority = isPriority(mark) ? mark : null;
       const rawDue = DUE_RE.exec(rest)?.[2] ?? null;
       const due = rawDue && isValidDate(rawDue) ? rawDue : null;
       const title = rest

@@ -45,6 +45,8 @@ function lastMarked(stdout: string, mark: string): Record<string, unknown> {
   try {
     const v: unknown = JSON.parse(line.slice(line.indexOf(mark) + mark.length));
     if (typeof v !== "object" || v === null) throw new Error();
+    // 項目の型は呼び出し側(parseSpaceId・parseResult)で1つずつ確かめる
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return v as Record<string, unknown>;
   } catch {
     throw new BrowserError("browser_failed", "結果の形が違います");
@@ -172,7 +174,9 @@ export function parseResult(stdout: string, mark: string): RawView {
   if (typeof v.spaceId !== "number" || typeof v.url !== "string" || typeof v.text !== "string" || !Array.isArray(v.links)) {
     throw new BrowserError("browser_failed", "結果の形が違います");
   }
-  const links = (v.links as Array<unknown>).filter((l): l is PageLink => typeof (l as PageLink)?.text === "string" && typeof (l as PageLink)?.href === "string");
+  const links = (v.links as Array<unknown>).filter(
+    (l): l is PageLink => typeof l === "object" && l !== null && "text" in l && typeof l.text === "string" && "href" in l && typeof l.href === "string",
+  );
   return {
     spaceId: v.spaceId,
     url: v.url,

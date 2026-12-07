@@ -36,7 +36,8 @@ const MESSAGES: Record<FetchErrorCode, string> = {
 };
 
 // サーバーから届くエラー名は契約の外の値もありうる(そのまま画面に出さない)
-const describe = (code: string) => (Object.hasOwn(MESSAGES, code) ? MESSAGES[code as FetchErrorCode] : FAILED);
+const isFetchErrorCode = (code: string): code is FetchErrorCode => Object.hasOwn(MESSAGES, code);
+const describe = (code: string) => (isFetchErrorCode(code) ? MESSAGES[code] : FAILED);
 
 /** 結果の要約。読めなかったサイトは理由を添える */
 export function summarize(r: BrowserFetchResult): string {
@@ -84,9 +85,12 @@ const EXCLUSIONS: Record<NoticeExclusion, string> = {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}秒`;
 
+/** 表のキーを、表の型のキーとして並べる */
+const keysOf = <K extends string>(table: Record<K, string>): Array<K> => Object.keys(table).filter((key): key is K => Object.hasOwn(table, key));
+
 /** 時間の内訳: ブラウザ操作(道具ごと)と AI 呼び出し。どちらも記録がなければ出さない */
 export function describeTiming(entry: SiteFetchDiagnostic): string | undefined {
-  const tools = (Object.keys(TOOLS) as Array<DiagnosticTool>).filter((tool) => (entry.toolDurationMs?.[tool] ?? 0) > 0);
+  const tools = keysOf(TOOLS).filter((tool) => (entry.toolDurationMs?.[tool] ?? 0) > 0);
   const browserMs = tools.reduce((sum, tool) => sum + (entry.toolDurationMs?.[tool] ?? 0), 0);
   const calls = entry.ai?.calls ?? [];
   // 全体の合計があればそれを使う(古い呼び出しも含む)。なければ診断に残る直近の呼び出しだけを足す
@@ -101,7 +105,7 @@ export function describeTiming(entry: SiteFetchDiagnostic): string | undefined {
 }
 
 function describeCounts<K extends string>(counts: Partial<Record<K, number>>, labels: Record<K, string>, unit: string): string {
-  return (Object.keys(labels) as Array<K>)
+  return keysOf(labels)
     .filter((key) => (counts[key] ?? 0) > 0)
     .map((key) => `${labels[key]} ${counts[key]}${unit}`)
     .join("・");

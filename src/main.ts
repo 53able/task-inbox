@@ -21,7 +21,7 @@ import { INBOX_PROJECT, expandRelativeDates, isOverdue, parseTasks, toISODate } 
 import type { Task } from "./tasks";
 import { createCalendar } from "./ui/calendar";
 import type { Calendar } from "./ui/calendar";
-import { $ } from "./ui/dom";
+import { $, $of } from "./ui/dom";
 import { createNoticesPane } from "./ui/notices-pane";
 import type { NoticesPane } from "./ui/notices-pane";
 import { createFetchControl } from "./ui/fetch-control";
@@ -157,14 +157,14 @@ function boot(): void {
   const sitePicker = createSitePicker($("#site-picker"), { storage, onChange: () => fetchControl?.refresh() });
   // 使うモデル。選んだら次の取得から効く。使えないモデルのままなら取得を止める
   const modelPicker = createModelPicker(
-    { select: $("#model-picker") as HTMLSelectElement, notice: $("#model-notice") },
+    { select: $of("select", "#model-picker"), notice: $("#model-notice") },
     { storage, load: browserApi.models, onChange: () => fetchControl?.refresh() },
   );
   fetchControl = createFetchControl(
     {
-      button: $("#fetch-notices") as HTMLButtonElement,
+      button: $of("button", "#fetch-notices"),
       status: $("#fetch-status"),
-      details: $("#fetch-diagnostics") as HTMLDetailsElement,
+      details: $of("details", "#fetch-diagnostics"),
       diagnosticBody: $("#fetch-diagnostic-body"),
       warning: $("#fetch-warning"),
     },
@@ -181,9 +181,9 @@ function boot(): void {
   createPiUpdateControl(
     {
       group: $("#pi-update"),
-      buttons: { self: $("#pi-update-self") as HTMLButtonElement, extensions: $("#pi-update-extensions") as HTMLButtonElement },
+      buttons: { self: $of("button", "#pi-update-self"), extensions: $of("button", "#pi-update-extensions") },
       status: $("#pi-update-status"),
-      details: $("#pi-update-details") as HTMLDetailsElement,
+      details: $of("details", "#pi-update-details"),
       output: $("#pi-update-output"),
     },
     { api: createPiUpdateApi() },
@@ -195,7 +195,7 @@ function boot(): void {
   noticesPane.render(inbox.items(), inbox.unreadCount());
   loadNotices();
 
-  const qa = $("#quick-add") as HTMLInputElement;
+  const qa = $of("input", "#quick-add");
   qa.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();

@@ -55,8 +55,8 @@ export interface PiUpdateDeps {
   newId?: () => string;
 }
 
-const TARGETS: ReadonlySet<PiUpdateTarget> = new Set(["self", "extensions"]);
-const isTarget = (value: string | undefined): value is PiUpdateTarget => TARGETS.has(value as PiUpdateTarget);
+const TARGETS: ReadonlySet<string> = new Set<PiUpdateTarget>(["self", "extensions"]);
+const isTarget = (value: string | undefined): value is PiUpdateTarget => value !== undefined && TARGETS.has(value);
 
 type Run = PiUpdateRunState;
 
