@@ -24,7 +24,7 @@ export const NOTICE_SOURCES: ReadonlyArray<NoticeSource> = Object.keys(SOURCE_LA
 
 /** 通知からタスク記法のブロック(タスク行 + 概要 + 通知元URL)を作る */
 export function noticeToTaskBlock(n: Notice): string {
-  const title = `${n.title}: ${n.detail}`.replace(/\s*\n\s*/g, " ").trim();
+  const title = `${n.title}: ${n.detail}`.replaceAll(/\s*\n\s*/g, " ").trim();
   return `- [ ] ${title} !mid\n  ${SOURCE_LABEL[n.source]}の通知から作成\n  ${n.url}`;
 }
 

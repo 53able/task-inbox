@@ -34,7 +34,6 @@ export default defineConfig({
     'unicorn/prefer-number-properties': 'off', // 4件
     'unicorn/prefer-set-has': 'off', // 2件
     'unicorn/prefer-string-raw': 'off', // 5件
-    'unicorn/prefer-string-replace-all': 'off', // 17件
   },
   overrides: [
     // 共有設定が TypeScript のファイルで有効にし直すため、ここで一時的に無効にする(1件)

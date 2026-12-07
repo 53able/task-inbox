@@ -86,7 +86,7 @@ export function parseTasks(doc: string): Array<Task> {
       const title = rest
         .replace(PRIORITY_RE, " ")
         .replace(DUE_RE, " ")
-        .replace(/\s+/g, " ")
+        .replaceAll(/\s+/g, " ")
         .trim();
       current = {
         line: i + 1,
@@ -110,7 +110,7 @@ export function parseTasks(doc: string): Array<Task> {
       current.lastLine = i + 1;
       const links = findLinks(text, lineFrom);
       current.links.push(...links);
-      const plain = text.replace(URL_RE, "").trim();
+      const plain = text.replaceAll(URL_RE, "").trim();
       if (plain) current.summary.push(plain);
       continue;
     }
@@ -143,7 +143,7 @@ const RELATIVE_DAYS = { 今日: 0, 明日: 1, 明後日: 2 };
 
 /** "@明日" などの相対日付を YYYY-MM-DD に置き換える */
 export function expandRelativeDates(text: string, base: Date = new Date()): string {
-  return text.replace(/(^|\s)@(今日|明日|明後日)(?=\s|$)/g, (_, pre: string, word: keyof typeof RELATIVE_DAYS) => {
+  return text.replaceAll(/(^|\s)@(今日|明日|明後日)(?=\s|$)/g, (_, pre: string, word: keyof typeof RELATIVE_DAYS) => {
     const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + RELATIVE_DAYS[word]);
     return `${pre}@${toISODate(d)}`;
   });

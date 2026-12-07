@@ -34,7 +34,7 @@ function resolve(fromPath: string, spec: string): string | null {
 }
 
 /** コメントを除く。文字列中の "https://" は残す */
-const stripComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+const stripComments = (text: string) => text.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/(^|[^:"'`])\/\/.*$/gm, "$1");
 
 const FORBIDDEN_GLOBALS =
   /\b(document|window|globalThis|self|localStorage|sessionStorage|indexedDB|location|history|navigator|fetch|XMLHttpRequest|WebSocket)\b/;

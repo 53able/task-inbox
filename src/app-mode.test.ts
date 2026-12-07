@@ -19,7 +19,7 @@ describe("起動の種類", () => {
   it("v1 の保存は、手を付けていないサンプルなら引き継がず、利用者のタスクなら引き継ぐ", () => {
     const sample = sampleDoc();
     // 以前に保存したサンプル(日付だけが違う)
-    const oldSample = sample.replace(/@\d{4}-\d{2}-\d{2}/g, "@2020-01-01");
+    const oldSample = sample.replaceAll(/@\d{4}-\d{2}-\d{2}/g, "@2020-01-01");
     expect(adoptLegacyDoc(oldSample, sample)).toBeNull();
     expect(adoptLegacyDoc(`${sample}\n`, sample)).toBeNull();
     expect(adoptLegacyDoc(null, sample)).toBeNull();

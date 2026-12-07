@@ -26,11 +26,11 @@ const CONTROL_RE = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200e\u200f\u202a-\
  */
 export function toDisplayOutput(raw: string, limit = OUTPUT_LIMIT): string {
   const lines = raw
-    .replace(ANSI_RE, "")
-    .replace(/\r\n/g, "\n")
+    .replaceAll(ANSI_RE, "")
+    .replaceAll('\r\n', "\n")
     .split("\n")
     // 空白で上書きして消した進捗は消えたものとして扱う(最後に書かれた内容を残す)
-    .map((line) => (line.split("\r").filter((part) => part !== "").at(-1) ?? "").replace(CONTROL_RE, "").trimEnd());
+    .map((line) => (line.split("\r").filter((part) => part !== "").at(-1) ?? "").replaceAll(CONTROL_RE, "").trimEnd());
   // 空行の連続は1つにまとめる
   const text = lines.filter((line, i) => line !== "" || lines[i - 1] !== "").join("\n").trim();
   if (text.length <= limit) return text;

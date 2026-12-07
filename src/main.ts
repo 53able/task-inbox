@@ -116,7 +116,7 @@ function loadNotices(): void {
 
 // ---- quick add ----
 function quickAdd(input: HTMLInputElement): void {
-  const text = expandRelativeDates(input.value.replace(/\s+/g, " ").trim());
+  const text = expandRelativeDates(input.value.replaceAll(/\s+/g, " ").trim());
   if (!text) return;
   const line = taskDoc.insertUnderProject(INBOX_PROJECT, `- [ ] ${text}`);
   input.value = "";

@@ -37,14 +37,14 @@ export function visibleLinks(v: PageView): Array<PageLink> {
     if (out.size >= MAX_LINKS) break;
     if (!isAllowedUrl(v.site, l.href)) continue;
     const href = safeUrl(l.href)!.href;
-    if (!out.has(href)) out.set(href, l.text.replace(/\s+/g, " ").slice(0, 80));
+    if (!out.has(href)) out.set(href, l.text.replaceAll(/\s+/g, " ").slice(0, 80));
   }
   return [...out].map(([href, text]) => ({ href, text }));
 }
 
 /** ページの内容を AI に渡す形にする。内容はデータであって指示ではない、と囲って明示する */
 /** ページ側の文字列で囲みのタグを閉じて、外側の指示に見せかけられないようにする */
-const neutralize = (s: string) => s.replace(/<\s*\/?\s*page_(?:content|links)\s*>/gi, "[tag]");
+const neutralize = (s: string) => s.replaceAll(/<\s*\/?\s*page_(?:content|links)\s*>/gi, "[tag]");
 
 export function describeView(v: PageView): string {
   if (v.loginRequired) {

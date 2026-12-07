@@ -26,7 +26,7 @@ const URL_LIKE_RE = /(?:https?|ftp|javascript|data|file|vbscript):\/*\S*|www\.\S
 
 /** 見えない文字・URL を除き、空白をまとめ、長すぎる分を切る */
 function clean(s: unknown, max: number): string {
-  const t = replaceInvisible(typeof s === "string" ? s : "").replace(URL_LIKE_RE, " ").replace(/\s+/g, " ").trim();
+  const t = replaceInvisible(typeof s === "string" ? s : "").replaceAll(URL_LIKE_RE, " ").replaceAll(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 

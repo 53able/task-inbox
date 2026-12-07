@@ -25,7 +25,7 @@ export function appMode(viteMode: string): AppMode {
 export const LEGACY_KEYS = { doc: "task-notify-mock:v1:doc", converted: "task-notify-mock:v1:converted" } as const;
 
 // サンプルの日付は開いた日からの相対なので、日付を伏せて比べる
-const normalize = (doc: string) => doc.replace(/@\d{4}-\d{2}-\d{2}/g, "@D").trim();
+const normalize = (doc: string) => doc.replaceAll(/@\d{4}-\d{2}-\d{2}/g, "@D").trim();
 
 /**
  * v1 の文書を v2 に引き継ぐか。引き継ぐならその文書、引き継がないなら null。
