@@ -29,7 +29,6 @@ export default defineConfig({
     'typescript/use-unknown-in-catch-callback-variable': 'off', // 2件
     'unicorn/catch-error-name': 'off', // 11件
     'unicorn/consistent-function-scoping': 'off', // 25件
-    'unicorn/prefer-set-has': 'off', // 2件
   },
   overrides: [
     // 共有設定が TypeScript のファイルで有効にし直すため、ここで一時的に無効にする(1件)

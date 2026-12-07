@@ -118,8 +118,8 @@ export const isSite = (s: unknown): s is Site => typeof s === "string" && Object
 
 /** 「slack,linear」のような指定から、取得するサイトを表の順で返す。知らない名前は除く */
 export function parseSiteList(spec: string): Array<Site> {
-  const names = spec.split(",").map((s) => s.trim().toLowerCase());
-  return SITES.filter((s) => names.includes(s));
+  const names = new Set(spec.split(",").map((s) => s.trim().toLowerCase()));
+  return SITES.filter((s) => names.has(s));
 }
 
 /** 通知のリンクとして認めるか。そのサイトの https の URL だけ(ページ中の他サイトへのリンクは通知に載せない) */
