@@ -29,7 +29,6 @@ export default defineConfig({
     'typescript/no-unsafe-assignment': 'off', // 1件
     'typescript/no-unsafe-return': 'off', // 3件
     'typescript/no-unsafe-type-assertion': 'off', // 78件
-    'typescript/only-throw-error': 'off', // 1件
     'typescript/use-unknown-in-catch-callback-variable': 'off', // 2件
     'unicorn/catch-error-name': 'off', // 11件
     'unicorn/consistent-function-scoping': 'off', // 25件
@@ -42,6 +41,8 @@ export default defineConfig({
     'unicorn/prefer-string-replace-all': 'off', // 17件
   },
   overrides: [
+    // 共有設定が TypeScript のファイルで有効にし直すため、ここで一時的に無効にする(1件)
+    { files: ['**/*.ts'], rules: { 'typescript/only-throw-error': 'off' } },
     // テストは壊れた入力をわざと作るため、二重アサーションを許す
     { files: ['**/*.test.ts'], rules: { 'quality/no-chained-type-assertions': 'off' } },
   ],
