@@ -18,7 +18,6 @@ export default defineConfig({
     // 無効のまま: 6件とも、外から届く JSON と catch した値を形の検査の前に読む境界。検査のあとは名前付きの型で返している
     'quality/no-unsafe-dictionary-type': 'off',
     // 型情報を使うルール(件数は CI で確認)
-    'typescript/no-unsafe-assignment': 'off', // 1件
     'typescript/no-unsafe-return': 'off', // 3件
     'typescript/no-unsafe-type-assertion': 'off', // 78件
     'typescript/use-unknown-in-catch-callback-variable': 'off', // 2件

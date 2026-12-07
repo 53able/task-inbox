@@ -39,7 +39,7 @@ const storage = createSafeStorage(() => window.localStorage);
 const save = (key: string, value: string) => storage.setItem(key, value);
 function loadConverted(): Array<string> {
   try {
-    const v = JSON.parse(storage.getItem(CONVERTED_KEY) ?? "[]");
+    const v: unknown = JSON.parse(storage.getItem(CONVERTED_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   } catch {
     return [];
