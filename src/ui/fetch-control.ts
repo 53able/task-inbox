@@ -247,7 +247,7 @@ export function createFetchControl(
       if (last === attempt) root.diagnosticBody.replaceChildren(runLabel, h("p", {}, "取得の内訳を表示できませんでした。"));
     }
   };
-  root.button.addEventListener("click", async () => {
+  const fetchClicked = async () => {
     const sites = opts.sites();
     if (running || blockedReason() !== undefined) return;
     running = true;
@@ -266,7 +266,9 @@ export function createFetchControl(
     }
     opts.onSettled?.();
     void updateDiagnostic(last);
-  });
+  };
+  // 失敗は fetchClicked の中で画面に出すので、ここでは Promise を待たない
+  root.button.addEventListener("click", () => void fetchClicked());
   refresh();
   return { refresh };
 }

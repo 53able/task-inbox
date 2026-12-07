@@ -43,13 +43,15 @@ export function createApiMiddleware(opts: ApiMiddlewareOptions) {
 /** API を開発サーバーと preview サーバーの両方に足す Vite プラグイン */
 export function apiPlugin(name: string, opts: ApiMiddlewareOptions): Plugin {
   const middleware = createApiMiddleware(opts);
+  // connect はミドルウェアの戻り値の Promise を待たない。失敗は中で 500 の応答にしている
+  const handler = (req: IncomingMessage, res: ServerResponse, next: () => void): void => void middleware(req, res, next);
   return {
     name,
     configureServer(server) {
-      server.middlewares.use(middleware);
+      server.middlewares.use(handler);
     },
     configurePreviewServer(server) {
-      server.middlewares.use(middleware);
+      server.middlewares.use(handler);
     },
   };
 }
