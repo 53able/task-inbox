@@ -23,6 +23,14 @@ export default defineConfig({
     'typescript/array-type': 'off', // 123件
     'typescript/no-explicit-any': 'off', // 2件
     'typescript/no-non-null-assertion': 'off', // 4件
+    // 型情報を使うルール(件数は CI で確認)
+    'typescript/no-misused-promises': 'off', // 3件
+    'typescript/no-unnecessary-type-assertion': 'off', // 5件
+    'typescript/no-unsafe-assignment': 'off', // 1件
+    'typescript/no-unsafe-return': 'off', // 3件
+    'typescript/no-unsafe-type-assertion': 'off', // 78件
+    'typescript/only-throw-error': 'off', // 1件
+    'typescript/use-unknown-in-catch-callback-variable': 'off', // 2件
     'unicorn/catch-error-name': 'off', // 11件
     'unicorn/consistent-function-scoping': 'off', // 25件
     'unicorn/no-useless-promise-resolve-reject': 'off', // 12件
