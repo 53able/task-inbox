@@ -4,7 +4,7 @@
 import type { FetchDiagnostic, FetchResponse, FetchResult, ModelListResponse } from "../browser-fetch-contract";
 import { NOTICE_SOURCES, type Notice, type NoticeSource } from "../notifications/notice";
 import type { NotificationSource } from "../notifications/ports";
-import { type Fetch, createLocalApiCaller } from "./local-api";
+import { type Fetch, LocalApiError, createLocalApiCaller } from "./local-api";
 
 export type BrowserFetchResult = FetchResult & Partial<Pick<FetchResponse, "runId">> & {
   /** 取得中に一覧を初期データに戻したため、結果を捨てた */
@@ -62,7 +62,11 @@ export function createBrowserNotificationSource(api: BrowserNoticesApi, isListed
       const result = await api.fetch(sites, model);
       const { runId, sites: status } = result;
       if (started !== generation) return { runId, notices: [], sites: status, discarded: true };
-      const notices = Array.isArray(result.notices) ? result.notices.filter(isNotice) : [];
+      // 共通の呼び出しは応答の形を確かめない。形が違う応答を「0件取得」と見せず、取得の失敗として扱う
+      if (!Array.isArray(result.notices) || typeof result.sites !== "object" || result.sites === null) {
+        throw new LocalApiError("unknown", typeof runId === "string" ? runId : undefined);
+      }
+      const notices = result.notices.filter(isNotice);
       const addedCounts: BrowserFetchResult["addedCounts"] = {};
       // 一覧は先頭に足していくので、報告の先頭が一番上に来るよう後ろから渡す
       for (const n of [...notices].reverse()) {
