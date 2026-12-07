@@ -38,9 +38,9 @@ export function describeModels(
     // 既定のモデルが使えない。一覧は返し、画面で別のモデルを選べるようにする
   }
   return {
-    models: available
-      .filter((m) => isModelName(nameOf(m)))
-      .map(({ provider, id, name }) => ({ provider, id, name: typeof name === "string" && name ? name : id })),
+    models: available.flatMap(({ provider, id, name }) =>
+      isModelName(nameOf({ provider, id })) ? [{ provider, id, name: typeof name === "string" && name ? name : id }] : [],
+    ),
     defaultModel: configured ?? null,
     autoModel,
   };

@@ -176,8 +176,7 @@ function diagnosticView(diagnostic: FetchDiagnostic, result?: BrowserFetchResult
       h("p", { className: "fetch-site-counts" }, [reported, `サーバー採用 ${entry.acceptedCount}件`, added].filter(Boolean).join(" ・ ")),
       ...(failure ? [h("p", { className: "fetch-site-error" }, failure)] : []),
       ...[exclusions, stepCounts && `ツール呼び出し要求 ${stepCounts}`, describeTiming(entry), ...describeAi(entry), promptVersion]
-        .filter((value): value is string => Boolean(value))
-        .map((value) => h("p", { className: "fetch-site-meta" }, value)),
+        .flatMap((value) => (value ? [h("p", { className: "fetch-site-meta" }, value)] : [])),
     ));
   }
   return h("div", {},

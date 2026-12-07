@@ -62,7 +62,7 @@ function errorName(err: unknown): FetchFailureCode {
 const milliseconds = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
 /** 有効な値がなければ undefined(ログに項目を出さない) */
 const total = (values: Array<unknown>) => {
-  const valid = values.map(milliseconds).filter((v): v is number => v !== undefined);
+  const valid = values.flatMap((value) => milliseconds(value) ?? []);
   return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0)) : undefined;
 };
 
