@@ -4,7 +4,7 @@ import { NotificationInbox } from "./inbox";
 import type { Notice } from "./notice";
 import type { TaskDocument } from "./ports";
 
-const inboxWith = (notices: Notice[], converted: string[] = []) => {
+const inboxWith = (notices: Array<Notice>, converted: Array<string> = []) => {
   const inbox = new NotificationInbox(converted);
   inbox.load(notices);
   return inbox;
@@ -79,9 +79,9 @@ describe("NotificationInbox", () => {
 });
 
 describe("convertNoticeToTask", () => {
-  function fakeDoc(): TaskDocument & { inserted: [string, string][]; revealed: number[] } {
-    const inserted: [string, string][] = [];
-    const revealed: number[] = [];
+  function fakeDoc(): TaskDocument & { inserted: Array<[string, string]>; revealed: Array<number> } {
+    const inserted: Array<[string, string]> = [];
+    const revealed: Array<number> = [];
     return {
       inserted,
       revealed,

@@ -37,7 +37,7 @@ export function sampleDoc(): string {
 /** 通知のダミーデータ。受信時刻は「何分前に届いたか」で書き、実行時の現在時刻から作る */
 type SampleNotice = Omit<Notice, "receivedAt"> & { minutesAgo: number };
 
-const NOTICES: SampleNotice[] = [
+const NOTICES: Array<SampleNotice> = [
   {
     id: "n1",
     source: "slack",
@@ -81,12 +81,12 @@ const NOTICES: SampleNotice[] = [
 ];
 
 /** 起動時点で既にある通知 */
-export function sampleNotices(now: number): Notice[] {
-  return NOTICES.map(({ minutesAgo, ...n }) => ({ ...n, receivedAt: now - minutesAgo * 60000 }));
+export function sampleNotices(now: number): Array<Notice> {
+  return NOTICES.map(({ minutesAgo, ...n }) => ({ ...n, receivedAt: now - minutesAgo * 60_000 }));
 }
 
 /** デモで「届く」通知。届いた時点の時刻を受信時刻にする */
-export const INCOMING: Omit<Notice, "receivedAt">[] = [
+export const INCOMING: Array<Omit<Notice, "receivedAt">> = [
   {
     id: "in1",
     source: "slack",

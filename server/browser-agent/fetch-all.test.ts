@@ -6,15 +6,17 @@ import { fetchAllSites } from "./fetch-all.ts";
 import type { Site } from "./sites.ts";
 
 const n = (source: Site, id: string): Notice => ({ id, source, title: id, detail: "d", url: "https://x", receivedAt: 1 });
-const ok = (site: Site, ...notices: Notice[]): FetchResult => ({ notices, sites: { [site]: "ok" } });
+const ok = (site: Site, ...notices: Array<Notice>): FetchResult => ({ notices, sites: { [site]: "ok" } });
 
 describe("サイトを同時に読んでまとめる", () => {
   it("すべてのサイトを同時に読み始め、通知はサイトの順に並べる", async () => {
-    const started: Site[] = [];
+    const started: Array<Site> = [];
     const release: Record<string, () => void> = {};
     const runSite = (s: Site) => {
       started.push(s);
-      return new Promise<FetchResult>((r) => (release[s] = () => r(ok(s, n(s, `${s}:1`)))));
+      return new Promise<FetchResult>((r) => {
+        release[s] = () => r(ok(s, n(s, `${s}:1`)));
+      });
     };
     const p = fetchAllSites(["slack", "linear", "notion"], runSite);
     // どれも終わっていない時点で、3サイトとも始まっている
@@ -41,7 +43,7 @@ describe("サイトを同時に読んでまとめる", () => {
 
   it("すべてのサイトが失敗したら、最初のサイトの失敗を投げる", async () => {
     const first = new BrowserError("browser_unavailable");
-    await expect(fetchAllSites(["slack", "calendar"], async (s) => Promise.reject(s === "slack" ? first : new Error("x")))).rejects.toBe(first);
+    await expect(fetchAllSites(["slack", "calendar"], async (s) => { throw s === "slack" ? first : new Error("x"); })).rejects.toBe(first);
   });
 
   it("ログインが必要なサイトはその状態を返す。他のサイトの通知・同じ id は受け付けない", async () => {

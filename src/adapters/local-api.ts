@@ -24,8 +24,15 @@ export function createLocalApiCaller(base: string, fetchImpl: Fetch = (i, init) 
     const type = res.headers.get("content-type") ?? "";
     // 静的ホスティングや vite build 後のファイル直開きでは API がない
     if (!type.includes("application/json")) throw new LocalApiError("unavailable");
-    const data = (await res.json()) as Record<string, unknown>;
-    if (!res.ok) throw new LocalApiError(String(data.error ?? "unknown"), typeof data.runId === "string" ? data.runId : undefined);
+    const data: unknown = await res.json();
+    if (!res.ok) {
+      const body: object = typeof data === "object" && data !== null ? data : {};
+      const error = "error" in body ? body.error : undefined;
+      const runId = "runId" in body && typeof body.runId === "string" ? body.runId : undefined;
+      throw new LocalApiError(String(error ?? "unknown"), runId);
+    }
+    // 成功した応答は API の契約(*-contract.ts)の形とみなす。形を確かめるかは呼び出し側が決める
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return data as T;
   };
 }

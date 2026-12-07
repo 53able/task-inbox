@@ -4,7 +4,7 @@ import type { NotificationSource } from "../notifications/ports";
 import { combineNotificationSources } from "./combined-notification-source";
 
 const n = (id: string, t: number): Notice => ({ id, source: "slack", title: id, detail: "", url: "https://x/", receivedAt: t });
-const fixed = (load: () => Promise<Notice[]>, emit?: (cb: (n: Notice) => void) => void): NotificationSource => ({
+const fixed = (load: () => Promise<Array<Notice>>, emit?: (cb: (n: Notice) => void) => void): NotificationSource => ({
   load,
   subscribe: (cb) => (emit?.(cb), () => {}),
 });
@@ -16,8 +16,8 @@ describe("通知元の統合", () => {
   });
 
   it("一部が失敗しても残りを返し、失敗を知らせる", async () => {
-    const errors: unknown[] = [];
-    const s = combineNotificationSources([fixed(async () => [n("a", 1)]), fixed(async () => Promise.reject(new Error("x")))], {
+    const errors: Array<unknown> = [];
+    const s = combineNotificationSources([fixed(async () => [n("a", 1)]), fixed(async () => { throw new Error("x"); })], {
       onError: (e) => errors.push(e),
     });
     expect((await s.load()).map((x) => x.id)).toEqual(["a"]);
@@ -25,12 +25,12 @@ describe("通知元の統合", () => {
   });
 
   it("すべて失敗したら投げる", async () => {
-    const s = combineNotificationSources([fixed(async () => Promise.reject(new Error("x")))]);
+    const s = combineNotificationSources([fixed(async () => { throw new Error("x"); })]);
     await expect(s.load()).rejects.toThrow("x");
   });
 
   it("どの通知元から届いた通知も1つの購読者に渡す", () => {
-    const got: string[] = [];
+    const got: Array<string> = [];
     combineNotificationSources([fixed(async () => [], (cb) => cb(n("a", 1))), fixed(async () => [], (cb) => cb(n("b", 2)))]).subscribe((x) =>
       got.push(x.id),
     );

@@ -3,7 +3,8 @@
 import type { Notice } from "../../src/notifications/notice.ts";
 import type { NoticeExclusion } from "../../src/browser-fetch-contract.ts";
 import { calendarExclusion } from "./calendar-window.ts";
-import { SITE, type Site, isAllowedUrl, isSite, safeUrl } from "./sites.ts";
+import { SITE, isAllowedUrl, isSite, safeUrl } from "./sites.ts";
+import type { Site } from "./sites.ts";
 import { replaceInvisible } from "./text.ts";
 
 export interface ReportedNotice {
@@ -25,16 +26,16 @@ const URL_LIKE_RE = /(?:https?|ftp|javascript|data|file|vbscript):\/*\S*|www\.\S
 
 /** 見えない文字・URL を除き、空白をまとめ、長すぎる分を切る */
 function clean(s: unknown, max: number): string {
-  const t = replaceInvisible(typeof s === "string" ? s : "").replace(URL_LIKE_RE, " ").replace(/\s+/g, " ").trim();
+  const t = replaceInvisible(typeof s === "string" ? s : "").replaceAll(URL_LIKE_RE, " ").replaceAll(/\s+/g, " ").trim();
   return t.length > max ? `${t.slice(0, max - 1)}…` : t;
 }
 
 /** 同じ通知を取り直したときに同じ id になるよう、内容から決める(FNV-1a) */
 function hash(s: string): string {
-  let h = 0x811c9dc5;
+  let h = 0x81_1c_9d_c5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
+    h = Math.imul(h, 0x01_00_01_93);
   }
   return (h >>> 0).toString(36);
 }
@@ -58,7 +59,7 @@ export interface ToNoticeOptions {
  * - id は、通知ごとのリンク(スレッド・予定)があればそれだけから作る(AI の言い回しが変わっても同じ通知と分かる)。なければ件名も混ぜる
  * - 件名のないもの、読めなかったサイトのもの、同じものは捨てる。件数にも上限を設ける
  */
-export function reportedToNotices(items: readonly ReportedNotice[], opts: ToNoticeOptions): Notice[] {
+export function reportedToNotices(items: ReadonlyArray<ReportedNotice>, opts: ToNoticeOptions): Array<Notice> {
   const out = new Map<string, Notice>();
   for (const item of items) {
     if (!isSite(item.site)) {

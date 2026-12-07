@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PiUpdateRun, PiUpdateTarget } from "../../src/pi-update-contract.ts";
 import type { ApiRequest } from "../http/local-guard.ts";
-import { type PiCommandResult, type PiUpdateLogEntry, type PiUpdateStore, createPiUpdateApi } from "./api.ts";
+import { createPiUpdateApi } from "./api.ts";
+import type { PiCommandResult, PiUpdateLogEntry, PiUpdateStore } from "./api.ts";
 
 const request = (method: string, path: string, query: Record<string, string> = {}, headers: Record<string, string> = {}): ApiRequest => ({
   remoteAddress: "127.0.0.1",
@@ -11,16 +12,18 @@ const request = (method: string, path: string, query: Record<string, string> = {
   headers: { host: "localhost:5173", "x-task-notify": "1", ...headers },
 });
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+const flush = () => new Promise((r) => { setTimeout(r, 0); });
 
 /** 終わり方をテストから決められる、にせの pi */
 function setup() {
-  const calls: { target: PiUpdateTarget; output: (chunk: string) => void; finish: (result: PiCommandResult) => void; fail: (err: unknown) => void }[] = [];
-  const logs: { level: "info" | "error"; entry: PiUpdateLogEntry }[] = [];
-  let time = 1_000;
+  const calls: Array<{ target: PiUpdateTarget; output: (chunk: string) => void; finish: (result: PiCommandResult) => void; fail: (err: unknown) => void }> = [];
+  const logs: Array<{ level: "info" | "error"; entry: PiUpdateLogEntry }> = [];
+  let time = 1000;
   let id = 0;
   const handle = createPiUpdateApi({
-    runUpdate: (target, onOutput) => new Promise((resolve, reject) => calls.push({ target, output: onOutput, finish: resolve, fail: reject })),
+    runUpdate: (target, onOutput) => new Promise((resolve, reject) => {
+      calls.push({ target, output: onOutput, finish: resolve, fail: reject });
+    }),
     logger: { info: (entry) => logs.push({ level: "info", entry }), error: (entry) => logs.push({ level: "error", entry }) },
     now: () => time,
     newId: () => `run-${++id}`,
@@ -39,16 +42,16 @@ describe("Pi の更新の API", () => {
   it("始めるとすぐに実行中として返し、pi が終わると成功になる", async () => {
     const s = setup();
     const res = await s.start("self");
-    expect(res).toEqual({ status: 202, body: { run: { runId: "run-1", target: "self", state: "running", startedAt: 1_000, output: "" } } });
+    expect(res).toEqual({ status: 202, body: { run: { runId: "run-1", target: "self", state: "running", startedAt: 1000, output: "" } } });
     await flush();
     expect(s.calls.map((c) => c.target)).toEqual(["self"]);
 
     s.calls[0].output("pi is already up to date (v1.8.0)\n");
     expect((await s.status())?.output).toBe("pi is already up to date (v1.8.0)");
-    s.advance(2_400);
+    s.advance(2400);
     s.calls[0].finish({ kind: "exited", code: 0 });
     await flush();
-    expect(await s.status()).toEqual({ runId: "run-1", target: "self", state: "succeeded", startedAt: 1_000, durationMs: 2_400, output: "pi is already up to date (v1.8.0)" });
+    expect(await s.status()).toEqual({ runId: "run-1", target: "self", state: "succeeded", startedAt: 1000, durationMs: 2400, output: "pi is already up to date (v1.8.0)" });
   });
 
   it("拡張の更新は extensions として pi に渡す", async () => {
@@ -153,8 +156,8 @@ describe("Pi の更新の API", () => {
 
   it("同じ入れ物を渡して作り直した API でも、実行中の更新が見え、2つ目を走らせない(dev サーバーの再読み込み)", async () => {
     const store: PiUpdateStore = { current: null };
-    const finishes: ((r: PiCommandResult) => void)[] = [];
-    const make = () => createPiUpdateApi({ store, runUpdate: () => new Promise((r) => finishes.push(r)), newId: () => `run-${finishes.length + 1}` });
+    const finishes: Array<(r: PiCommandResult) => void> = [];
+    const make = () => createPiUpdateApi({ store, runUpdate: () => new Promise((r) => { finishes.push(r); }), newId: () => `run-${finishes.length + 1}` });
     const first = make();
     await first(request("POST", "/update", { target: "self" }));
     await flush();

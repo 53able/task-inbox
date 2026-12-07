@@ -2,16 +2,18 @@
 // クリック・文字入力・任意の URL・ページ内のスクリプト実行は渡さない(ページの文章による指示の乗っ取り対策)。
 
 import type { AgentTool, AgentToolResult } from "@earendil-works/pi-agent-core";
-import { Type, type TProperties } from "typebox";
+import { Type } from "typebox";
+import type { TProperties } from "typebox";
 import type { SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import type { Browser, PageLink, PageView } from "./browser.ts";
-import { SITE, SITES, type Site, isAllowedUrl, safeUrl } from "./sites.ts";
+import { SITE, SITES, isAllowedUrl, safeUrl } from "./sites.ts";
+import type { Site } from "./sites.ts";
 import type { SiteStatus } from "./errors.ts";
 import type { ReportedNotice } from "./to-notice.ts";
 
 /** 1回の取得で道具が集めた結果。サイトの状態は AI の申告ではなく、実際に開いた結果から決める */
 export interface Collected {
-  reported: ReportedNotice[] | null;
+  reported: Array<ReportedNotice> | null;
   coverage: Partial<Record<Site, SiteFetchDiagnostic["coverage"]>>;
   siteErrors: Partial<Record<Site, unknown>>;
   /** 取得するサイトだけを持つ */
@@ -29,20 +31,21 @@ export interface Collected {
 const MAX_LINKS = 60;
 
 /** AI に見せるリンク(そのサイトの https の URL だけ。正規化して重複を除く) */
-export function visibleLinks(v: PageView): PageLink[] {
+export function visibleLinks(v: PageView): Array<PageLink> {
   const out = new Map<string, string>();
   for (const l of v.links) {
     if (out.size >= MAX_LINKS) break;
-    if (!isAllowedUrl(v.site, l.href)) continue;
-    const href = safeUrl(l.href)!.href;
-    if (!out.has(href)) out.set(href, l.text.replace(/\s+/g, " ").slice(0, 80));
+    const url = isAllowedUrl(v.site, l.href) ? safeUrl(l.href) : null;
+    if (!url) continue;
+    const href = url.href;
+    if (!out.has(href)) out.set(href, l.text.replaceAll(/\s+/g, " ").slice(0, 80));
   }
   return [...out].map(([href, text]) => ({ href, text }));
 }
 
 /** ページの内容を AI に渡す形にする。内容はデータであって指示ではない、と囲って明示する */
 /** ページ側の文字列で囲みのタグを閉じて、外側の指示に見せかけられないようにする */
-const neutralize = (s: string) => s.replace(/<\s*\/?\s*page_(?:content|links)\s*>/gi, "[tag]");
+const neutralize = (s: string) => s.replaceAll(/<\s*\/?\s*page_(?:content|links)\s*>/gi, "[tag]");
 
 export function describeView(v: PageView): string {
   if (v.loginRequired) {
@@ -63,10 +66,23 @@ export function describeView(v: PageView): string {
   ].join("\n");
 }
 
-const text = (t: string, details: object = {}): AgentToolResult<object> => ({ content: [{ type: "text", text: t }], details });
+/** 道具の結果に添える詳細(開いたページのサイトとログインの要否) */
+interface ToolDetails {
+  site?: Site;
+  loginRequired?: boolean;
+}
+
+const text = (t: string, details: ToolDetails = {}): AgentToolResult<ToolDetails> => ({ content: [{ type: "text", text: t }], details });
 
 /** 道具を作る。sites は取得するサイト(AI はこの中しか開けず、報告もこの中だけ) */
-export function createBrowserTools(browser: Browser, sites: readonly Site[] = SITES): { tools: AgentTool<any>[]; collected: Collected } {
+export interface BrowserTools {
+  // pi-agent-core の Agent が道具を AgentTool<any>[] で受け取る(引数の型が道具ごとに違う)
+  // oxlint-disable-next-line typescript/no-explicit-any
+  tools: Array<AgentTool<any>>;
+  collected: Collected;
+}
+
+export function createBrowserTools(browser: Browser, sites: ReadonlyArray<Site> = SITES): BrowserTools {
   const SiteSchema = Type.Union(sites.map((s) => Type.Literal(s)));
   const calendarFields: TProperties = sites.includes("calendar") ? {
     calendarStart: Type.Optional(Type.String({ description: "カレンダーで確認できた開始日時。UTCオフセット付き ISO 8601。判断できなければ省く。" })),
@@ -102,16 +118,17 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
     const started = performance.now();
     try {
       return record(await op());
-    } catch (err) {
-      collected.browserError = err;
-      collected.siteErrors[site] = err;
-      throw err;
+    } catch (error) {
+      collected.browserError = error;
+      collected.siteErrors[site] = error;
+      throw error;
     } finally {
       collected.toolDurationMs[tool] = (collected.toolDurationMs[tool] ?? 0) + Math.round(performance.now() - started);
     }
   };
 
-  const tools: AgentTool<any>[] = [
+  // oxlint-disable-next-line typescript/no-explicit-any -- 上の BrowserTools と同じ理由
+  const tools: Array<AgentTool<any>> = [
     {
       name: "open_site",
       label: "ページを開く",
@@ -163,7 +180,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
           { maxItems: 40 },
         ),
       }),
-      execute: async (_id, p: { notices: ReportedNotice[] }) => {
+      execute: async (_id, p: { notices: Array<ReportedNotice> }) => {
         collected.reported = p.notices;
         return { ...text("報告を受け取りました。"), terminate: true };
       },
@@ -176,7 +193,7 @@ export function createBrowserTools(browser: Browser, sites: readonly Site[] = SI
 export const PROMPT_VERSION = 2;
 
 /** AI への指示。取得するサイトの順に開かせる */
-export function systemPrompt(sites: readonly Site[] = SITES): string {
+export function systemPrompt(sites: ReadonlyArray<Site> = SITES): string {
   const steps = sites.map((s, i) => `${i + 1}. open_site で ${s} を開き、${SITE[s].readHint}を読み取る。必要なら scroll で続きを読む(数回まで)。`);
   const calendarRules = sites.includes("calendar") ? `
 - カレンダーは取得開始から24時間の枠に重なる予定を報告する。取得開始時に進行中の予定や終日予定も含める。終了が取得開始と同時の予定、開始が24時間後と同時の予定は対象外。

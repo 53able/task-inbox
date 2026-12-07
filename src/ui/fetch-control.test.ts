@@ -9,8 +9,8 @@ import { createFetchControl, describeTiming, summarize } from "./fetch-control";
 const n = (source: Notice["source"]): Notice => ({ id: `${source}:${Math.random()}`, source, title: "t", detail: "d", url: "https://x", receivedAt: 1 });
 
 function setup(
-  fetchNow: (sites: Notice["source"][]) => Promise<BrowserFetchResult>,
-  initial: Notice["source"][] = ["slack", "calendar"],
+  fetchNow: (sites: Array<Notice["source"]>) => Promise<BrowserFetchResult>,
+  initial: Array<Notice["source"]> = ["slack", "calendar"],
   diagnose = vi.fn(async (_id: string): Promise<FetchDiagnostic> => { throw new Error("diagnostics unavailable"); }),
 ) {
   document.body.innerHTML = '<span id="s"></span><button id="b"></button><details hidden><summary>取得の内訳</summary><div id="d"></div></details><p id="w"></p>';
@@ -21,7 +21,7 @@ function setup(
   const warning = document.querySelector("#w") as HTMLElement;
   let sites = initial;
   const control = createFetchControl({ button, status, details, diagnosticBody, warning }, { fetchNow, diagnose, sites: () => sites });
-  const select = (next: Notice["source"][]) => ((sites = next), control.refresh());
+  const select = (next: Array<Notice["source"]>) => ((sites = next), control.refresh());
   return { button, status, select, details, diagnosticBody, warning, diagnose };
 }
 
@@ -38,7 +38,7 @@ const diagnosis = (runId: string, sites: FetchDiagnostic["sites"]): FetchDiagnos
 describe("「通知を取得」ボタン", () => {
   it("取得中は押せず、終わったら件数と読めなかった理由を出す", async () => {
     let release!: (r: BrowserFetchResult) => void;
-    const s = setup(() => new Promise((r) => (release = r)));
+    const s = setup(() => new Promise((r) => { release = r; }));
     s.button.click();
     expect(s.button.disabled).toBe(true);
     expect(s.status.textContent).toMatch(/取得中/);
@@ -49,7 +49,7 @@ describe("「通知を取得」ボタン", () => {
 
   it("押した時点で選んでいるサイトを取得する。取得中に選択を変えても、その取得は止めず次回に反映する", async () => {
     let release!: (r: BrowserFetchResult) => void;
-    const fetchNow = vi.fn((_sites: Notice["source"][]) => new Promise<BrowserFetchResult>((r) => (release = r)));
+    const fetchNow = vi.fn((_sites: Array<Notice["source"]>) => new Promise<BrowserFetchResult>((r) => { release = r; }));
     const s = setup(fetchNow, ["linear", "notion"]);
     s.button.click();
     expect(fetchNow).toHaveBeenLastCalledWith(["linear", "notion"]);
@@ -74,7 +74,7 @@ describe("「通知を取得」ボタン", () => {
   });
 
   it("選択を変えても、前回の結果や失敗の表示は消さない", async () => {
-    const s = setup(async () => Promise.reject(new LocalApiError("browser_unavailable")));
+    const s = setup(async () => { throw new LocalApiError("browser_unavailable"); });
     s.button.click();
     await vi.waitFor(() => expect(s.status.classList.contains("is-error")).toBe(true));
     s.select(["linear"]);
@@ -83,7 +83,7 @@ describe("「通知を取得」ボタン", () => {
   });
 
   it("全部外しても前回の失敗は消さずに理由を添え、選び直せば失敗の表示に戻る", async () => {
-    const s = setup(async () => Promise.reject(new LocalApiError("browser_unavailable")));
+    const s = setup(async () => { throw new LocalApiError("browser_unavailable"); });
     s.button.click();
     await vi.waitFor(() => expect(s.status.classList.contains("is-error")).toBe(true));
     s.select([]);
@@ -96,7 +96,7 @@ describe("「通知を取得」ボタン", () => {
 
   it("取得中に全部外しても、届いた結果は表示する", async () => {
     let release!: (r: BrowserFetchResult) => void;
-    const s = setup(() => new Promise((r) => (release = r)));
+    const s = setup(() => new Promise((r) => { release = r; }));
     s.button.click();
     s.select([]);
     release({ notices: [n("slack")], sites: { slack: "ok" } });
@@ -106,11 +106,11 @@ describe("「通知を取得」ボタン", () => {
   });
 
   it("失敗はエラー名に応じた案内を出し、知らないエラー名はそのまま出さない", async () => {
-    const s = setup(async () => Promise.reject(new LocalApiError("model_unavailable")));
+    const s = setup(async () => { throw new LocalApiError("model_unavailable"); });
     s.button.click();
     await vi.waitFor(() => expect(s.status.classList.contains("is-error")).toBe(true));
     expect(s.status.textContent).toMatch(/pi を起動し、\/login/);
-    const t = setup(async () => Promise.reject(new LocalApiError("<img src=x>")));
+    const t = setup(async () => { throw new LocalApiError("<img src=x>"); });
     t.button.click();
     await vi.waitFor(() => expect(t.status.textContent).toBe("通知の取得に失敗しました。"));
   });
@@ -122,7 +122,7 @@ describe("「通知を取得」ボタン", () => {
     ["busy", /別の取得が実行中/],
     ["internal_error", /^通知の取得に失敗しました。$/],
   ])("エラー名 %s には決まった案内を出す", async (code, text) => {
-    const s = setup(async () => Promise.reject(new LocalApiError(code)));
+    const s = setup(async () => { throw new LocalApiError(code); });
     s.button.click();
     await vi.waitFor(() => expect(s.status.classList.contains("is-error")).toBe(true));
     expect(s.status.textContent).toMatch(text);
@@ -308,7 +308,7 @@ describe("時間の内訳", () => {
       ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, calls: [call(1000)] },
     }))).toBe("時間の内訳 AI 1.0秒(直近1回)");
     expect(describeTiming(entry({
-      ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 20500, calls: [call(1000)] },
+      ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 20_500, calls: [call(1000)] },
     }))).toBe("時間の内訳 AI 20.5秒(14回)");
   });
 });

@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Notice } from "../notifications/notice";
 import { NotificationInbox } from "../notifications/inbox";
-import { type BrowserFetchResult, createBrowserNoticesApi, createBrowserNotificationSource } from "./browser-notification-source";
+import { createBrowserNoticesApi, createBrowserNotificationSource } from "./browser-notification-source";
+import type { BrowserFetchResult } from "./browser-notification-source";
 
 const n = (id: string, extra: Partial<Notice> = {}): Notice => ({ id, source: "slack", title: id, detail: "d", url: "https://app.slack.com/x", receivedAt: 1, ...extra });
 
@@ -19,7 +20,7 @@ describe("ブラウザで取る通知元", () => {
       sites: { slack: "ok", calendar: "login_required" },
     } as unknown as BrowserFetchResult;
     const src = createBrowserNotificationSource({ fetch: async () => result });
-    const got: string[] = [];
+    const got: Array<string> = [];
     src.subscribe((x) => got.push(x.id));
     const r = await src.fetchNow(["slack"]);
     expect(got).toEqual(["slack:b", "slack:a"]);
@@ -36,7 +37,7 @@ describe("ブラウザで取る通知元", () => {
 
   it("購読をやめたら渡さない", async () => {
     const src = createBrowserNotificationSource({ fetch: async () => ({ notices: [n("slack:a")], sites: { slack: "ok", calendar: "ok" } }) });
-    const got: string[] = [];
+    const got: Array<string> = [];
     const off = src.subscribe((x) => got.push(x.id));
     off();
     await src.fetchNow(["slack"]);
@@ -45,8 +46,8 @@ describe("ブラウザで取る通知元", () => {
 
   it("取得中に一覧を戻したら、後から届いた結果は渡さない", async () => {
     let resolve!: (r: BrowserFetchResult) => void;
-    const src = createBrowserNotificationSource({ fetch: () => new Promise((r) => (resolve = r)) });
-    const got: string[] = [];
+    const src = createBrowserNotificationSource({ fetch: () => new Promise((r) => { resolve = r; }) });
+    const got: Array<string> = [];
     src.subscribe((x) => got.push(x.id));
     const p = src.fetchNow(["slack"]);
     src.discardPending();
@@ -68,7 +69,7 @@ describe("ブラウザで取る通知元", () => {
   });
 
   it("選んだモデルはクエリに付け、一覧は GET /api/browser/models で読む", async () => {
-    const seen: [string, RequestInit | undefined][] = [];
+    const seen: Array<[string, RequestInit | undefined]> = [];
     const api = createBrowserNoticesApi(async (u, init) => {
       seen.push([u, init]);
       return new Response(JSON.stringify({ notices: [], sites: {}, models: [] }), { status: 200, headers: { "content-type": "application/json" } });
@@ -81,7 +82,7 @@ describe("ブラウザで取る通知元", () => {
   });
 
   it("fetchNow は選んだモデルを API に渡す(なければ undefined)", async () => {
-    const fetch = vi.fn(async (..._args: unknown[]) => ({ notices: [], sites: {} }));
+    const fetch = vi.fn(async (..._args: Array<unknown>) => ({ notices: [], sites: {} }));
     const src = createBrowserNotificationSource({ fetch });
     await src.fetchNow(["slack"]);
     await src.fetchNow(["slack"], "anthropic/claude-haiku-5-5");

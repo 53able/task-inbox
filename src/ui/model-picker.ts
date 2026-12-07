@@ -79,7 +79,7 @@ export function createModelPicker(
     const auto = !list
       ? "自動"
       : `${list.defaultModel ? "既定" : "自動"}(${list.autoModel ? label(list.autoModel) : "使えるモデルなし"})`;
-    const items: HTMLElement[] = [option("", auto)];
+    const items: Array<HTMLElement> = [option("", auto)];
     // 一覧にない保存値も選択として残す(勝手に自動へ戻さない)
     if (chosen && !listed(chosen)) items.push(option(chosen, list ? `${chosen}(使えません)` : chosen));
     if (list) {
@@ -113,12 +113,12 @@ export function createModelPicker(
       if (mine !== seq) return;
       list = { ...next, models: Array.isArray(next.models) ? next.models : [] };
       loadError = null;
-    } catch (err) {
+    } catch (error) {
       if (mine !== seq) return;
       // 一覧を読めないときは前の一覧を捨てる(古い一覧で取得を止めない)。判定はサーバーに任せる
       list = null;
       const what = chosen ? "選んだモデル" : "自動で選ぶモデル";
-      loadError = err instanceof LocalApiError && err.code === "unavailable"
+      loadError = error instanceof LocalApiError && error.code === "unavailable"
         ? `この起動方法ではモデルの一覧を読めません(取得は${what}で行います)`
         : `モデルの一覧を読めませんでした。ターミナルで pi を起動し、/login でログインしてください(取得は${what}で行います)`;
     }

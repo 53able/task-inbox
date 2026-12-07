@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type Notice, noticeToTaskBlock, relativeTimeLabel } from "./notice";
+import { noticeToTaskBlock, relativeTimeLabel } from "./notice";
+import type { Notice } from "./notice";
 
 const base: Notice = {
   id: "x",
@@ -27,7 +28,7 @@ describe("noticeToTaskBlock", () => {
 });
 
 describe("relativeTimeLabel", () => {
-  const min = 60000;
+  const min = 60_000;
   it.each([
     [0, "たった今"],
     [59_000, "たった今"],

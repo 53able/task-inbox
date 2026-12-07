@@ -1,13 +1,17 @@
 // ブラウザ向けの API(/api/browser/*)。「通知を取得」を受けて1回分の読み取りを走らせ、結果を返す。HTTP サーバーの種類に依存しない。
 
 import type { FetchDiagnostic, FetchErrorCode, FetchFailureCode, FetchResponse, ModelListResponse, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
-import { type ApiRequest, type ApiResponse, guard, json } from "../http/local-guard.ts";
+import { guard, json } from "../http/local-guard.ts";
+import type { ApiRequest, ApiResponse } from "../http/local-guard.ts";
 import { BrowserError } from "./browser.ts";
 import { copySiteDiagnostic, emptyAiDiagnostic } from "./diagnostics.ts";
-import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { AgentRunError, ModelUnavailableError } from "./errors.ts";
+import type { FetchResult } from "./errors.ts";
 import { isModelName } from "./models.ts";
-import { createNotificationLogger, reportNotificationLogFailure, type NotificationLogger } from "./logger.ts";
-import { SITES, type Site, parseSiteList } from "./sites.ts";
+import { createNotificationLogger, reportNotificationLogFailure } from "./logger.ts";
+import type { NotificationLogger } from "./logger.ts";
+import { SITES, parseSiteList } from "./sites.ts";
+import type { Site } from "./sites.ts";
 
 export const API_PREFIX = "/api/browser";
 const DIAGNOSTIC_LIMIT = 20;
@@ -28,7 +32,7 @@ export interface BrowserApiDeps {
    * 1回分の読み取り(ブラウザとモデルの用意を含む)。sites は読むサイト(1つ以上)。
    * model は画面で選んだモデル(「provider/id」)。undefined ならサーバーの既定に従う
    */
-  fetchNotices: (sites: readonly Site[], observeSite: ObserveSite, model: string | undefined) => Promise<FetchResult>;
+  fetchNotices: (sites: ReadonlyArray<Site>, observeSite: ObserveSite, model: string | undefined) => Promise<FetchResult>;
   /** 画面で選べるモデルの一覧。なければ一覧を出せない(model_unavailable) */
   listModels?: () => Promise<ModelListResponse>;
 }
@@ -57,8 +61,8 @@ function errorName(err: unknown): FetchFailureCode {
 
 const milliseconds = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined);
 /** 有効な値がなければ undefined(ログに項目を出さない) */
-const total = (values: unknown[]) => {
-  const valid = values.map(milliseconds).filter((v): v is number => v !== undefined);
+const total = (values: Array<unknown>) => {
+  const valid = values.flatMap((value) => milliseconds(value) ?? []);
   return valid.length ? Math.round(valid.reduce((a, b) => a + b, 0)) : undefined;
 };
 
@@ -96,7 +100,7 @@ export function createBrowserApi(deps: BrowserApiDeps) {
   /** 同時に押されても読み取りは1回だけ(ブラウザのタブを取り合わない) */
   let running: RunningFetch | null = null;
 
-  async function execute(sites: readonly Site[], model: string | undefined, requestCount: () => number): Promise<ApiResponse> {
+  async function execute(sites: ReadonlyArray<Site>, model: string | undefined, requestCount: () => number): Promise<ApiResponse> {
     const runId = crypto.randomUUID();
     const startedAt = performance.now();
     const observations: FetchDiagnostic["sites"] = {};
@@ -104,11 +108,11 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       if (sites.includes(site)) observations[site] = copySiteDiagnostic(diagnostic);
     };
     let result: FetchResult | undefined;
-    let error: FetchFailureCode | undefined;
+    let fetchError: FetchFailureCode | undefined;
     try {
       result = await deps.fetchNotices(sites, observeSite, model);
-    } catch (err) {
-      error = errorName(err);
+    } catch (error) {
+      fetchError = errorName(error);
     }
     const executionSites: FetchDiagnostic["sites"] = {};
     for (const site of sites) {
@@ -116,13 +120,13 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       executionSites[site] = observations[site] ?? {
         coverage: status === "ok" ? "unknown" : "not_read",
         outcome: status === undefined ? "not_started" : status === "ok" ? "completed" : "failed",
-        failure: status === "login_required" ? status : error,
+        failure: status === "login_required" ? status : fetchError,
         durationMs: 0,
         toolCalls: {},
         reportedCount: null,
         acceptedCount: result?.notices.filter((notice) => notice.source === site).length ?? 0,
         excludedCounts: {},
-        ...(status === undefined && error === "model_unavailable" ? { ai: emptyAiDiagnostic(model ?? deps.configuredModel) } : {}),
+        ...(status === undefined && fetchError === "model_unavailable" ? { ai: emptyAiDiagnostic(model ?? deps.configuredModel) } : {}),
       };
     }
     const count = requestCount();
@@ -134,14 +138,14 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       executedSiteCount: Object.values(executionSites).filter((site) => site.outcome !== "not_started").length,
       durationMs: Math.round(performance.now() - startedAt),
       sites: executionSites,
-      ...(error ? { error } : {}),
+      ...(fetchError ? { error: fetchError } : {}),
     };
     history.set(runId, diagnostic);
     const oldest = history.keys().next();
     if (history.size > DIAGNOSTIC_LIMIT && !oldest.done) history.delete(oldest.value);
     logFetch(logger, diagnostic);
     if (result) return json(200, { ...result, runId } satisfies FetchResponse);
-    const failure = error ?? "internal_error";
+    const failure = fetchError ?? "internal_error";
     return json(STATUS[failure], { error: failure, runId });
   }
 

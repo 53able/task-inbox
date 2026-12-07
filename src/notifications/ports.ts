@@ -5,7 +5,7 @@ import type { Notice } from "./notice";
 /** 通知元。デモ用のダミーと、ブラウザで読み取る Slack・Google カレンダーなどを差し替える */
 export interface NotificationSource {
   /** 起動時点で既にある通知を取りに行く(新しい順)。実際の連携では API 呼び出しになるので非同期で、失敗しうる */
-  load(): Promise<Notice[]>;
+  load(): Promise<Array<Notice>>;
   /** 新しい通知が届くたびに呼ばれる。戻り値で購読を止める */
   subscribe(onNotice: (notice: Notice) => void): () => void;
 }

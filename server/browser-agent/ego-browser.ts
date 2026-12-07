@@ -3,8 +3,10 @@
 
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { BrowserError, type Browser, type PageLink, type PageView } from "./browser.ts";
-import { SITE, type Site, isLoginPage, isPending, nextUrl } from "./sites.ts";
+import { BrowserError } from "./browser.ts";
+import type { Browser, PageLink, PageView } from "./browser.ts";
+import { SITE, isLoginPage, isPending, nextUrl } from "./sites.ts";
+import type { Site } from "./sites.ts";
 
 /** スクリプトを ego-browser に渡して出力を返す。signal で中止したら子プロセスも止める */
 export type EgoRunner = (script: string, signal?: AbortSignal) => Promise<string>;
@@ -16,7 +18,7 @@ interface RawView {
   spaceId: number;
   url: string;
   text: string;
-  links: PageLink[];
+  links: Array<PageLink>;
   /** 読み始めの行(focusLine)が見つかったか(focusLine があるサイトだけ) */
   focus?: boolean;
   /** ページの描画が済んでいるか(本文にある程度の文字がある) */
@@ -43,6 +45,8 @@ function lastMarked(stdout: string, mark: string): Record<string, unknown> {
   try {
     const v: unknown = JSON.parse(line.slice(line.indexOf(mark) + mark.length));
     if (typeof v !== "object" || v === null) throw new Error();
+    // 項目の型は呼び出し側(parseSpaceId・parseResult)で1つずつ確かめる
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     return v as Record<string, unknown>;
   } catch {
     throw new BrowserError("browser_failed", "結果の形が違います");
@@ -170,7 +174,9 @@ export function parseResult(stdout: string, mark: string): RawView {
   if (typeof v.spaceId !== "number" || typeof v.url !== "string" || typeof v.text !== "string" || !Array.isArray(v.links)) {
     throw new BrowserError("browser_failed", "結果の形が違います");
   }
-  const links = (v.links as unknown[]).filter((l): l is PageLink => typeof (l as PageLink)?.text === "string" && typeof (l as PageLink)?.href === "string");
+  const links = (v.links as Array<unknown>).filter(
+    (l): l is PageLink => typeof l === "object" && l !== null && "text" in l && typeof l.text === "string" && "href" in l && typeof l.href === "string",
+  );
   return {
     spaceId: v.spaceId,
     url: v.url,
@@ -220,9 +226,9 @@ export function createEgoBrowser(run: EgoRunner, opts: { mark?: string; destinat
     try {
       const raw = await exec(s, gotoAction(known), signal);
       if (raw.ready !== false && nextUrl(s, raw.url) === known) return raw;
-    } catch (err) {
+    } catch (error) {
       // 中止・ブラウザがない・時間切れは、やり直しても同じになるので覚えた画面を残して投げる
-      if (signal?.aborted || (err instanceof BrowserError && ["browser_aborted", "browser_unavailable", "browser_timeout"].includes(err.code))) throw err;
+      if (signal?.aborted || (error instanceof BrowserError && ["browser_aborted", "browser_unavailable", "browser_timeout"].includes(error.code))) throw error;
     }
     opts.destinations?.delete(s);
     return null;
@@ -285,7 +291,10 @@ export function spawnEgoBrowser(opts: { bin?: string } = {}): EgoRunner {
   const bin = opts.bin ?? "ego-browser";
   return (code, signal) =>
     new Promise((resolve, reject) => {
-      if (signal?.aborted) return reject(new BrowserError("browser_aborted"));
+      if (signal?.aborted) {
+        reject(new BrowserError("browser_aborted"));
+        return;
+      }
       const child = spawn(bin, ["nodejs"], { stdio: ["pipe", "pipe", "pipe"] });
       const onAbort = () => {
         child.kill("SIGKILL");

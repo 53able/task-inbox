@@ -5,8 +5,10 @@ import "./style.css";
 import type { EditorView } from "@codemirror/view";
 import { appMode, prepareInitialDoc } from "./app-mode";
 import { combineNotificationSources } from "./adapters/combined-notification-source";
-import { type DemoNotificationSource, createDemoNotificationSource } from "./adapters/demo-notification-source";
-import { type BrowserNotificationSource, createBrowserNoticesApi, createBrowserNotificationSource } from "./adapters/browser-notification-source";
+import { createDemoNotificationSource } from "./adapters/demo-notification-source";
+import type { DemoNotificationSource } from "./adapters/demo-notification-source";
+import { createBrowserNoticesApi, createBrowserNotificationSource } from "./adapters/browser-notification-source";
+import type { BrowserNotificationSource } from "./adapters/browser-notification-source";
 import { createPiUpdateApi } from "./adapters/pi-update-api";
 import { createEditor, createTaskDocument } from "./editor";
 import { convertNoticeToTask } from "./notifications/convert";
@@ -15,10 +17,13 @@ import type { Notice } from "./notifications/notice";
 import type { NotificationSource, TaskDocument } from "./notifications/ports";
 import { sampleDoc } from "./sample";
 import { createSafeStorage } from "./storage";
-import { INBOX_PROJECT, type Task, expandRelativeDates, isOverdue, parseTasks, toISODate } from "./tasks";
-import { type Calendar, createCalendar } from "./ui/calendar";
-import { $ } from "./ui/dom";
-import { createNoticesPane, type NoticesPane } from "./ui/notices-pane";
+import { INBOX_PROJECT, expandRelativeDates, isOverdue, parseTasks, toISODate } from "./tasks";
+import type { Task } from "./tasks";
+import { createCalendar } from "./ui/calendar";
+import type { Calendar } from "./ui/calendar";
+import { $, $of } from "./ui/dom";
+import { createNoticesPane } from "./ui/notices-pane";
+import type { NoticesPane } from "./ui/notices-pane";
 import { createFetchControl } from "./ui/fetch-control";
 import { createModelPicker } from "./ui/model-picker";
 import { createPiUpdateControl } from "./ui/pi-update-control";
@@ -32,9 +37,9 @@ const CONVERTED_KEY = MODE.convertedKey;
 // ---- storage (失敗しても動くように) ----
 const storage = createSafeStorage(() => window.localStorage);
 const save = (key: string, value: string) => storage.setItem(key, value);
-function loadConverted(): string[] {
+function loadConverted(): Array<string> {
   try {
-    const v = JSON.parse(storage.getItem(CONVERTED_KEY) ?? "[]");
+    const v: unknown = JSON.parse(storage.getItem(CONVERTED_KEY) ?? "[]");
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   } catch {
     return [];
@@ -42,7 +47,7 @@ function loadConverted(): string[] {
 }
 
 // ---- state ----
-let tasks: Task[] = [];
+let tasks: Array<Task> = [];
 let saveTimer: number | undefined;
 
 let view: EditorView;
@@ -102,14 +107,16 @@ function loadNotices(): void {
     .then((notices) => {
       if (seq === loadSeq) inbox.load(notices);
     })
-    .catch((err: unknown) => {
-      if (seq === loadSeq) console.warn("通知の取得に失敗しました", err);
+    .catch((error: unknown) => {
+      // 画面に出す場所がない読み込みの失敗を、開発者が気づけるよう残す
+      // oxlint-disable-next-line no-console
+      if (seq === loadSeq) console.warn("通知の取得に失敗しました", error);
     });
 }
 
 // ---- quick add ----
 function quickAdd(input: HTMLInputElement): void {
-  const text = expandRelativeDates(input.value.replace(/\s+/g, " ").trim());
+  const text = expandRelativeDates(input.value.replaceAll(/\s+/g, " ").trim());
   if (!text) return;
   const line = taskDoc.insertUnderProject(INBOX_PROJECT, `- [ ] ${text}`);
   input.value = "";
@@ -144,18 +151,20 @@ function boot(): void {
   inbox = new NotificationInbox(loadConverted());
   browser = createBrowserNotificationSource(browserApi, (id) => inbox.has(id));
   // 選択を変えたら、ボタンの押せる・押せないを更新する。control は作成時に選択を読むので picker を先に作る
+  // picker のコールバックが control の作成前に呼ばれても落ちないよう、未定義を許す let にする
+  // oxlint-disable-next-line prefer-const
   let fetchControl: ReturnType<typeof createFetchControl> | undefined;
   const sitePicker = createSitePicker($("#site-picker"), { storage, onChange: () => fetchControl?.refresh() });
   // 使うモデル。選んだら次の取得から効く。使えないモデルのままなら取得を止める
   const modelPicker = createModelPicker(
-    { select: $("#model-picker") as HTMLSelectElement, notice: $("#model-notice") },
+    { select: $of("select", "#model-picker"), notice: $("#model-notice") },
     { storage, load: browserApi.models, onChange: () => fetchControl?.refresh() },
   );
   fetchControl = createFetchControl(
     {
-      button: $("#fetch-notices") as HTMLButtonElement,
+      button: $of("button", "#fetch-notices"),
       status: $("#fetch-status"),
-      details: $("#fetch-diagnostics") as HTMLDetailsElement,
+      details: $of("details", "#fetch-diagnostics"),
       diagnosticBody: $("#fetch-diagnostic-body"),
       warning: $("#fetch-warning"),
     },
@@ -172,9 +181,9 @@ function boot(): void {
   createPiUpdateControl(
     {
       group: $("#pi-update"),
-      buttons: { self: $("#pi-update-self") as HTMLButtonElement, extensions: $("#pi-update-extensions") as HTMLButtonElement },
+      buttons: { self: $of("button", "#pi-update-self"), extensions: $of("button", "#pi-update-extensions") },
       status: $("#pi-update-status"),
-      details: $("#pi-update-details") as HTMLDetailsElement,
+      details: $of("details", "#pi-update-details"),
       output: $("#pi-update-output"),
     },
     { api: createPiUpdateApi() },
@@ -186,7 +195,7 @@ function boot(): void {
   noticesPane.render(inbox.items(), inbox.unreadCount());
   loadNotices();
 
-  const qa = $("#quick-add") as HTMLInputElement;
+  const qa = $of("input", "#quick-add");
   qa.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();

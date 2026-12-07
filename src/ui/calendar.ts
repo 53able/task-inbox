@@ -1,6 +1,7 @@
 // 期日カレンダーと選んだ日の期日一覧の描画。表示する月と選んだ日はここで持ち、タスクの行へ移る操作をコールバックで返す。
 
-import { type Task, isOverdue, toISODate } from "../tasks";
+import { isOverdue, toISODate } from "../tasks";
+import type { Task } from "../tasks";
 import { h } from "./dom";
 
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
@@ -15,7 +16,7 @@ export interface CalendarElements {
 }
 
 export interface Calendar {
-  render(tasks: Task[]): void;
+  render(tasks: Array<Task>): void;
 }
 
 export function createCalendar(els: CalendarElements, opts: { onPick: (line: number) => void; today?: () => Date }): Calendar {
@@ -23,14 +24,14 @@ export function createCalendar(els: CalendarElements, opts: { onPick: (line: num
   const initial = today();
   let calMonth = new Date(initial.getFullYear(), initial.getMonth(), 1);
   let selectedDate = toISODate(initial);
-  let tasks: Task[] = [];
+  let tasks: Array<Task> = [];
 
   function renderCalendar(): void {
     const y = calMonth.getFullYear();
     const m = calMonth.getMonth();
     els.title.textContent = `${y}年${m + 1}月`;
 
-    const byDate = new Map<string, Task[]>();
+    const byDate = new Map<string, Array<Task>>();
     for (const t of tasks) {
       if (!t.due) continue;
       const arr = byDate.get(t.due) ?? [];
@@ -41,7 +42,7 @@ export function createCalendar(els: CalendarElements, opts: { onPick: (line: num
     const todayISO = toISODate(today());
     const first = new Date(y, m, 1);
     const start = new Date(y, m, 1 - first.getDay());
-    const cells: HTMLElement[] = WEEK.map((w, i) => h("div", { className: "cal-week" + (i === 0 ? " is-sun" : i === 6 ? " is-sat" : "") }, w));
+    const cells: Array<HTMLElement> = WEEK.map((w, i) => h("div", { className: "cal-week" + (i === 0 ? " is-sun" : i === 6 ? " is-sat" : "") }, w));
 
     for (let i = 0; i < 42; i++) {
       const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
@@ -79,7 +80,7 @@ export function createCalendar(els: CalendarElements, opts: { onPick: (line: num
     renderDayList(byDate.get(selectedDate) ?? []);
   }
 
-  function renderDayList(items: Task[]): void {
+  function renderDayList(items: Array<Task>): void {
     const d = new Date(selectedDate + "T00:00:00");
     els.dayTitle.textContent = `${d.getMonth() + 1}/${d.getDate()}(${WEEK[d.getDay()]}) の期日`;
     const list = els.dayList;

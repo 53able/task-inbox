@@ -1,7 +1,8 @@
 // 通知を読みに行くサイトの表。AI が開けるのはここに書いたページだけで、URL・押すボタンは AI ではなくこのコードが決める。
 // サイトの画面仕様が変わったときは、この表だけを直す。
 
-import { NOTICE_SOURCES, type NoticeSource } from "../../src/notifications/notice.ts";
+import { NOTICE_SOURCES } from "../../src/notifications/notice.ts";
+import type { NoticeSource } from "../../src/notifications/notice.ts";
 
 export type Site = NoticeSource;
 
@@ -112,13 +113,13 @@ export const SITE: Record<Site, SiteSpec> = {
 };
 
 /** 読む順(通知元の並び順) */
-export const SITES: readonly Site[] = NOTICE_SOURCES;
+export const SITES: ReadonlyArray<Site> = NOTICE_SOURCES;
 export const isSite = (s: unknown): s is Site => typeof s === "string" && Object.hasOwn(SITE, s);
 
 /** 「slack,linear」のような指定から、取得するサイトを表の順で返す。知らない名前は除く */
-export function parseSiteList(spec: string): Site[] {
-  const names = spec.split(",").map((s) => s.trim().toLowerCase());
-  return SITES.filter((s) => names.includes(s));
+export function parseSiteList(spec: string): Array<Site> {
+  const names = new Set(spec.split(",").map((s) => s.trim().toLowerCase()));
+  return SITES.filter((s) => names.has(s));
 }
 
 /** 通知のリンクとして認めるか。そのサイトの https の URL だけ(ページ中の他サイトへのリンクは通知に載せない) */

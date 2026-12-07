@@ -1,11 +1,12 @@
 // 通知一覧ペインの描画。NotificationInbox の状態を表示に整形し、操作をコールバックで返す。
 
 import type { NoticeItem } from "../notifications/inbox";
-import { type Notice, SOURCE_LABEL, relativeTimeLabel } from "../notifications/notice";
+import { SOURCE_LABEL, relativeTimeLabel } from "../notifications/notice";
+import type { Notice } from "../notifications/notice";
 import { h } from "./dom";
 
 export interface NoticesPane {
-  render(items: NoticeItem[], unread: number): void;
+  render(items: Array<NoticeItem>, unread: number): void;
 }
 
 export function createNoticesPane(

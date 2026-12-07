@@ -3,7 +3,8 @@
 import type { BrowserFetchResult } from "../adapters/browser-notification-source";
 import { LocalApiError } from "../adapters/local-api";
 import type { AiAuthenticationResult, AiCallDiagnostic, AiModelDiagnostic, DiagnosticTool, FetchDiagnostic, FetchErrorCode, NoticeExclusion, SiteFetchDiagnostic, SiteStatus } from "../browser-fetch-contract";
-import { NOTICE_SOURCES, type NoticeSource, SOURCE_LABEL } from "../notifications/notice";
+import { NOTICE_SOURCES, SOURCE_LABEL } from "../notifications/notice";
+import type { NoticeSource } from "../notifications/notice";
 import { h } from "./dom";
 
 const FAILED = "通知の取得に失敗しました。";
@@ -35,7 +36,8 @@ const MESSAGES: Record<FetchErrorCode, string> = {
 };
 
 // サーバーから届くエラー名は契約の外の値もありうる(そのまま画面に出さない)
-const describe = (code: string) => (Object.hasOwn(MESSAGES, code) ? MESSAGES[code as FetchErrorCode] : FAILED);
+const isFetchErrorCode = (code: string): code is FetchErrorCode => Object.hasOwn(MESSAGES, code);
+const describe = (code: string) => (isFetchErrorCode(code) ? MESSAGES[code] : FAILED);
 
 /** 結果の要約。読めなかったサイトは理由を添える */
 export function summarize(r: BrowserFetchResult): string {
@@ -83,24 +85,27 @@ const EXCLUSIONS: Record<NoticeExclusion, string> = {
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}秒`;
 
+/** 表のキーを、表の型のキーとして並べる */
+const keysOf = <K extends string>(table: Record<K, string>): Array<K> => Object.keys(table).filter((key): key is K => Object.hasOwn(table, key));
+
 /** 時間の内訳: ブラウザ操作(道具ごと)と AI 呼び出し。どちらも記録がなければ出さない */
 export function describeTiming(entry: SiteFetchDiagnostic): string | undefined {
-  const tools = (Object.keys(TOOLS) as DiagnosticTool[]).filter((tool) => (entry.toolDurationMs?.[tool] ?? 0) > 0);
+  const tools = keysOf(TOOLS).filter((tool) => (entry.toolDurationMs?.[tool] ?? 0) > 0);
   const browserMs = tools.reduce((sum, tool) => sum + (entry.toolDurationMs?.[tool] ?? 0), 0);
   const calls = entry.ai?.calls ?? [];
   // 全体の合計があればそれを使う(古い呼び出しも含む)。なければ診断に残る直近の呼び出しだけを足す
   const aiMs = entry.ai?.totalDurationMs ?? calls.reduce((sum, call) => sum + call.durationMs, 0);
   const partial = entry.ai?.totalDurationMs === undefined && calls.length !== entry.ai?.callCount;
   const parts = [
-    tools.length && `ブラウザ操作 ${seconds(browserMs)}(${tools.map((tool) => `${TOOLS[tool]} ${seconds(entry.toolDurationMs![tool]!)}`).join("・")})`,
+    tools.length && `ブラウザ操作 ${seconds(browserMs)}(${tools.map((tool) => `${TOOLS[tool]} ${seconds(entry.toolDurationMs?.[tool] ?? 0)}`).join("・")})`,
     // 診断に残る呼び出しは直近の分だけなので、全体の回数と違えば「直近」と添える
-    calls.length && `AI ${seconds(aiMs)}(${partial ? `直近${calls.length}` : entry.ai!.callCount}回)`,
+    calls.length && `AI ${seconds(aiMs)}(${partial ? `直近${calls.length}` : entry.ai?.callCount ?? calls.length}回)`,
   ].filter(Boolean);
   return parts.length ? `時間の内訳 ${parts.join(" ・ ")}` : undefined;
 }
 
 function describeCounts<K extends string>(counts: Partial<Record<K, number>>, labels: Record<K, string>, unit: string): string {
-  return (Object.keys(labels) as K[])
+  return keysOf(labels)
     .filter((key) => (counts[key] ?? 0) > 0)
     .map((key) => `${labels[key]} ${counts[key]}${unit}`)
     .join("・");
@@ -120,7 +125,7 @@ const AI_AUTHENTICATION: Record<AiAuthenticationResult, string> = {
 };
 const modelName = (model: AiModelDiagnostic | null | undefined) => model ? `${model.provider}/${model.id}` : "不明";
 
-function describeAi(entry: SiteFetchDiagnostic): string[] {
+function describeAi(entry: SiteFetchDiagnostic): Array<string> {
   const ai = entry.ai;
   if (!ai) return entry.model ? [`選択モデル ${modelName(entry.model)} ・ 実行モデル情報なし`] : [];
 
@@ -175,14 +180,21 @@ function diagnosticView(diagnostic: FetchDiagnostic, result?: BrowserFetchResult
       h("p", { className: "fetch-site-counts" }, [reported, `サーバー採用 ${entry.acceptedCount}件`, added].filter(Boolean).join(" ・ ")),
       ...(failure ? [h("p", { className: "fetch-site-error" }, failure)] : []),
       ...[exclusions, stepCounts && `ツール呼び出し要求 ${stepCounts}`, describeTiming(entry), ...describeAi(entry), promptVersion]
-        .filter((value): value is string => Boolean(value))
-        .map((value) => h("p", { className: "fetch-site-meta" }, value)),
+        .flatMap((value) => (value ? [h("p", { className: "fetch-site-meta" }, value)] : [])),
     ));
   }
   return h("div", {},
     h("p", { className: "fetch-run-summary" }, `取得要求 ${diagnostic.requestCount}回 ・ 延べ ${diagnostic.requestedSiteCount}サイトを要求 ・ この実行で ${diagnostic.executedSiteCount}サイトを処理 ・ ${seconds(diagnostic.durationMs)}`),
     sites,
   );
+}
+
+/** 最後の取得の結果・失敗 */
+interface LastAttempt {
+  text: string;
+  error: boolean;
+  runId?: string;
+  result?: BrowserFetchResult;
 }
 
 /**
@@ -192,9 +204,9 @@ function diagnosticView(diagnostic: FetchDiagnostic, result?: BrowserFetchResult
 export function createFetchControl(
   root: { button: HTMLButtonElement; status: HTMLElement; details: HTMLDetailsElement; diagnosticBody: HTMLElement; warning: HTMLElement },
   opts: {
-    fetchNow: (sites: NoticeSource[]) => Promise<BrowserFetchResult>;
+    fetchNow: (sites: Array<NoticeSource>) => Promise<BrowserFetchResult>;
     diagnose: (runId: string) => Promise<FetchDiagnostic>;
-    sites: () => NoticeSource[];
+    sites: () => Array<NoticeSource>;
     /** サイト以外で取得できない理由(選んだモデルが使えないなど)。なければ undefined */
     blocked?: () => string | undefined;
     /** 取得が終わったとき(成功・失敗とも) */
@@ -203,7 +215,7 @@ export function createFetchControl(
 ) {
   let running = false;
   // 最後の取得の結果・失敗。選択を変えても消さない
-  let last: { text: string; error: boolean; runId?: string; result?: BrowserFetchResult } = { text: "", error: false };
+  let last: LastAttempt = { text: "", error: false };
   const show = (text: string, error = false) => {
     root.status.textContent = text;
     root.status.classList.toggle("is-error", error);
@@ -239,7 +251,7 @@ export function createFetchControl(
       if (last === attempt) root.diagnosticBody.replaceChildren(runLabel, h("p", {}, "取得の内訳を表示できませんでした。"));
     }
   };
-  root.button.addEventListener("click", async () => {
+  const fetchClicked = async () => {
     const sites = opts.sites();
     if (running || blockedReason() !== undefined) return;
     running = true;
@@ -248,9 +260,9 @@ export function createFetchControl(
     try {
       const result = await opts.fetchNow(sites);
       last = { text: summarize(result), error: false, runId: result.runId, result };
-    } catch (err) {
-      last = err instanceof LocalApiError
-        ? { text: describe(err.code), error: true, runId: err.runId }
+    } catch (error) {
+      last = error instanceof LocalApiError
+        ? { text: describe(error.code), error: true, runId: error.runId }
         : { text: FAILED, error: true };
     } finally {
       running = false;
@@ -258,7 +270,9 @@ export function createFetchControl(
     }
     opts.onSettled?.();
     void updateDiagnostic(last);
-  });
+  };
+  // 失敗は fetchClicked の中で画面に出すので、ここでは Promise を待たない
+  root.button.addEventListener("click", () => void fetchClicked());
   refresh();
   return { refresh };
 }

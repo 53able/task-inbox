@@ -4,9 +4,9 @@ import { LocalApiError } from "../adapters/local-api";
 import type { PiUpdateRun, PiUpdateStatusResponse, PiUpdateTarget } from "../pi-update-contract";
 import { createPiUpdateControl } from "./pi-update-control";
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+const flush = () => new Promise((r) => { setTimeout(r, 0); });
 
-const run = (over: Partial<PiUpdateRun> = {}): PiUpdateRun => ({ runId: "run-1", target: "self", state: "running", startedAt: 1_000, output: "", ...over });
+const run = (over: Partial<PiUpdateRun> = {}): PiUpdateRun => ({ runId: "run-1", target: "self", state: "running", startedAt: 1000, output: "", ...over });
 
 async function setup(opts: { status?: () => Promise<PiUpdateStatusResponse>; start?: (target: PiUpdateTarget) => Promise<PiUpdateStatusResponse> } = {}) {
   document.body.innerHTML = `
@@ -21,7 +21,7 @@ async function setup(opts: { status?: () => Promise<PiUpdateStatusResponse>; sta
   const status = vi.fn(opts.status ?? (async () => ({ run: null })));
   const start = vi.fn(opts.start ?? (async (target: PiUpdateTarget) => ({ run: run({ target }) })));
   /** 状態を確かめる予約。テストから1回ずつ進める */
-  const timers: (() => void)[] = [];
+  const timers: Array<() => void> = [];
   createPiUpdateControl({ group, buttons, status: statusEl, details, output }, { api: { status, start }, schedule: (fn) => void timers.push(fn) });
   await flush();
   const tick = async () => {
@@ -122,7 +122,7 @@ describe("Pi の更新のボタン", () => {
     expect(s.disabled()).toEqual(["true", "true"]);
     expect(s.statusEl.textContent).toContain("Pi の拡張を更新しています");
     expect(s.timers).toHaveLength(1);
-    s.status.mockResolvedValue({ run: run({ target: "extensions", state: "succeeded", durationMs: 4_000 }) });
+    s.status.mockResolvedValue({ run: run({ target: "extensions", state: "succeeded", durationMs: 4000 }) });
     await s.tick();
     expect(s.statusEl.textContent).toContain("Pi の拡張の更新が終わりました(4秒)");
   });
@@ -142,7 +142,7 @@ describe("Pi の更新のボタン", () => {
     await s.tick();
     expect(s.statusEl.textContent).toContain("状態を確認できません");
     expect(s.disabled()).toEqual(["true", "true"]);
-    s.status.mockResolvedValue({ run: run({ state: "succeeded", durationMs: 1_000 }) });
+    s.status.mockResolvedValue({ run: run({ state: "succeeded", durationMs: 1000 }) });
     await s.tick();
     expect(s.statusEl.textContent).toContain("Pi 本体の更新が終わりました");
     expect(s.statusEl.classList.contains("is-error")).toBe(false);
@@ -200,7 +200,7 @@ describe("Pi の更新のボタン", () => {
     const s = await setup();
     s.buttons.self.click();
     await flush();
-    s.status.mockResolvedValue({ run: run({ runId: "run-2", target: "extensions", startedAt: 5_000 }) });
+    s.status.mockResolvedValue({ run: run({ runId: "run-2", target: "extensions", startedAt: 5000 }) });
     await s.tick();
     expect(s.statusEl.textContent).toContain("Pi の拡張を更新しています");
     expect(s.statusEl.classList.contains("is-error")).toBe(false);
@@ -210,7 +210,7 @@ describe("Pi の更新のボタン", () => {
   it("busy の後に状態を確かめている間は、押しても始めない", async () => {
     let resolveStatus: (r: PiUpdateStatusResponse) => void = () => {};
     const s = await setup({ start: async () => { throw new LocalApiError("busy"); } });
-    s.status.mockImplementation(() => new Promise((r) => (resolveStatus = r)));
+    s.status.mockImplementation(() => new Promise((r) => { resolveStatus = r; }));
     s.buttons.self.click();
     await flush();
     s.buttons.extensions.click();
@@ -227,7 +227,7 @@ describe("Pi の更新のボタン", () => {
   it("開いたときの状態の応答が、始める応答より後に届いても、始めた更新を上書きしない", async () => {
     let resolveStatus: (r: PiUpdateStatusResponse) => void = () => {};
     let resolveStart: (r: PiUpdateStatusResponse) => void = () => {};
-    const s = await setup({ status: () => new Promise((r) => (resolveStatus = r)), start: () => new Promise((r) => (resolveStart = r)) });
+    const s = await setup({ status: () => new Promise((r) => { resolveStatus = r; }), start: () => new Promise((r) => { resolveStart = r; }) });
     s.buttons.self.click();
     await flush();
     // 始める応答を待っている間に、古い状態が届く
@@ -241,7 +241,7 @@ describe("Pi の更新のボタン", () => {
 
   it("開いたときの状態の応答が遅れても、その間に始めた更新を上書きしない", async () => {
     let resolveStatus: (r: PiUpdateStatusResponse) => void = () => {};
-    const s = await setup({ status: () => new Promise((r) => (resolveStatus = r)) });
+    const s = await setup({ status: () => new Promise((r) => { resolveStatus = r; }) });
     // ボタンは API を確かめるまで隠れているが、押された場合も壊れないこと
     s.buttons.self.click();
     await flush();

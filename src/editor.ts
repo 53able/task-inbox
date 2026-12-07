@@ -2,27 +2,13 @@
 // 正本はプレーンテキスト。カーソルがある行は生テキストを見せ、それ以外はウィジェット表示。
 
 import { minimalSetup } from "codemirror";
-import { EditorSelection, EditorState, Prec, type Range } from "@codemirror/state";
-import {
-  Decoration,
-  type DecorationSet,
-  EditorView,
-  ViewPlugin,
-  type ViewUpdate,
-  WidgetType,
-  keymap,
-} from "@codemirror/view";
+import { EditorSelection, EditorState, Prec } from "@codemirror/state";
+import type { Range } from "@codemirror/state";
+import { Decoration, EditorView, ViewPlugin, WidgetType, keymap } from "@codemirror/view";
+import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import { indentWithTab } from "@codemirror/commands";
-import {
-  DUE_RE,
-  PRIORITY_RE,
-  type Priority,
-  type Service,
-  isOverdue,
-  parseTasks,
-  planInsertUnderProject,
-  toISODate,
-} from "./tasks";
+import { DUE_RE, PRIORITY_RE, isOverdue, isPriority, parseTasks, planInsertUnderProject, toISODate } from "./tasks";
+import type { Priority, Service } from "./tasks";
 import type { TaskDocument } from "./notifications/ports";
 
 const SERVICE_LABEL: Record<Service, string> = {
@@ -138,7 +124,7 @@ function selectionTouchesLine(state: EditorState, from: number, to: number): boo
 function buildDecorations(view: EditorView, today: string): DecorationSet {
   const { state } = view;
   const doc = state.doc;
-  const decos: Range<Decoration>[] = [];
+  const decos: Array<Range<Decoration>> = [];
   const tasks = parseTasks(doc.toString());
 
   // 案件見出し
@@ -173,9 +159,10 @@ function buildDecorations(view: EditorView, today: string): DecorationSet {
       decos.push(Decoration.replace({ widget: new CheckboxWidget(t.done) }).range(head.from, head.from + 6));
       const rest = head.text.slice(6);
       const p = PRIORITY_RE.exec(rest);
-      if (p) {
+      const mark = p?.[2];
+      if (p && isPriority(mark)) {
         const s = head.from + 6 + p.index + p[1].length;
-        decos.push(Decoration.replace({ widget: new PriorityWidget(p[2] as Priority) }).range(s, s + p[0].length - p[1].length));
+        decos.push(Decoration.replace({ widget: new PriorityWidget(mark) }).range(s, s + p[0].length - p[1].length));
       }
       const d = DUE_RE.exec(rest);
       if (d) {
@@ -215,6 +202,8 @@ const taskDecorations = ViewPlugin.fromClass(
     eventHandlers: {
       mousedown(e, view) {
         if (e.button !== 0) return false;
+        // マウスのイベントの target は要素(文字のノードには届かない)
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         const target = e.target as HTMLElement;
         const cb = target.closest(".cm-cb");
         if (cb) {

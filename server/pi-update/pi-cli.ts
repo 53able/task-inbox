@@ -9,7 +9,7 @@ import type { PiCommandResult } from "./api.ts";
  * 対象ごとの引数。
  * --no-approve: サーバーを起動したフォルダーの設定(.pi/)を読まない。どのフォルダーで起動しても、利用者の pi(~/.pi/agent)だけを更新する
  */
-const ARGS: Record<PiUpdateTarget, readonly string[]> = {
+const ARGS: Record<PiUpdateTarget, ReadonlyArray<string>> = {
   self: ["update", "--no-approve"],
   extensions: ["update", "--extensions", "--no-approve"],
 };
@@ -44,12 +44,12 @@ const UPDATE_TIMEOUT_MS = 10 * 60_000;
 /** 止める合図(SIGTERM)の後、これだけ待っても終わらなければ強制的に止める */
 const KILL_GRACE_MS = 10_000;
 /** pi が終わった後、孫プロセスが出力を持ったままでも、これだけ待ったら結果を決める */
-const OUTPUT_GRACE_MS = 2_000;
+const OUTPUT_GRACE_MS = 2000;
 
 /** node:child_process の spawn のうち、ここで使う形 */
 export type SpawnPi = (
   bin: string,
-  args: readonly string[],
+  args: ReadonlyArray<string>,
   options: { stdio: ["ignore", "pipe", "pipe"]; env: NodeJS.ProcessEnv; detached: boolean },
 ) => PiChild;
 
@@ -58,13 +58,13 @@ export interface PiChild {
   stdout: PiStream | null;
   stderr: PiStream | null;
   kill(signal?: NodeJS.Signals): boolean;
-  on(event: "error", listener: (err: NodeJS.ErrnoException) => void): unknown;
-  on(event: "exit" | "close", listener: (code: number | null) => void): unknown;
+  on(event: "error", listener: (err: NodeJS.ErrnoException) => void): void;
+  on(event: "exit" | "close", listener: (code: number | null) => void): void;
 }
 
 interface PiStream {
-  setEncoding(encoding: "utf8"): unknown;
-  on(event: "data", listener: (chunk: string) => void): unknown;
+  setEncoding(encoding: "utf8"): void;
+  on(event: "data", listener: (chunk: string) => void): void;
 }
 
 export function createPiCli(opts: {
@@ -95,13 +95,14 @@ export function createPiCli(opts: {
         // dev サーバーを Ctrl+C で止めても、入れ替えの途中の更新を巻き込まない
         child = run(bin, ARGS[target], { stdio: ["ignore", "pipe", "pipe"], env: piEnv(process.env), detached: !windows });
       } catch {
-        return resolve({ kind: "unavailable" });
+        resolve({ kind: "unavailable" });
+        return;
       }
       let settled = false;
       let timedOut = false;
       let exited = false;
       let exitCode: number | null = null;
-      const timers: ReturnType<typeof setTimeout>[] = [];
+      const timers: Array<ReturnType<typeof setTimeout>> = [];
       const settle = (result: PiCommandResult) => {
         if (settled) return;
         settled = true;

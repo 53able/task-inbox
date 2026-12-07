@@ -6,12 +6,13 @@ AI エージェント(Claude Code・Codex・Cursor など)向けの作業ガイ�
 
 ```sh
 pnpm install
+pnpm lint     # oxlint(@cloudflare/oxlint-config。設定は oxlint.config.ts)
 pnpm test     # vitest。DOM を使うテストはファイル先頭の `// @vitest-environment happy-dom`
 pnpm build    # src と server/設定ファイルの型チェック(tsconfig.json・tsconfig.node.json)→ vite build
 pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi の更新(/api/pi/*)は dev か preview でだけ動く
 ```
 
-- 完了と言う前に `pnpm test` と `pnpm build` の両方を通す。CI(`.github/workflows/release.yml`)も同じ2つを実行する
+- 完了と言う前に `pnpm lint`・`pnpm test`・`pnpm build` を通す。CI(`.github/workflows/release.yml`)も同じ3つを実行し、main へのマージには CI の成功が要る
 - テストだけでは server 側の型エラーを見落とす。`pnpm build` か `pnpm exec tsc --noEmit -p tsconfig.node.json` まで実行する
 
 ## 構成と依存の向き
@@ -43,6 +44,13 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi �
 - 設定の切り替えはモードレスにする。選んだ時点で保存し、確認・保存ボタンを置かない(`src/ui/site-picker.ts`・`src/ui/model-picker.ts`)
 - 保存した設定が使えなくなっても、黙って別の値に切り替えない。理由を出し、操作を止める
 - localStorage は `src/storage.ts` の `createSafeStorage` で包む(読めない・書けない環境でも例外を投げない)
+
+### lint
+
+- `@cloudflare/oxlint-config` をそのまま使う。anti-slop の作者がこちらを勧めていて、anti-slop の型のルール(`quality/*`)も含まれる。有効なルールはすべて error
+- 型情報を使うルールは `tsrs`(TypeScript 7 の Rust 移植。ベータ版)で動く
+- ルールを無効にする・緩めるときは、`oxlint.config.ts` の設定の横に理由を書く。1か所だけの例外は、理由のコメントと `// oxlint-disable-next-line <ルール名>` で行ごとに外す
+- 型情報を使うルール(`typescript/no-unsafe-*` など)は、依存を入れた環境でないと正しく動かない。手元で依存が入らないときは CI の結果で確かめる
 
 ## 変更するときの注意
 

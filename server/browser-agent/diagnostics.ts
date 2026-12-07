@@ -1,14 +1,14 @@
 import { getBuiltinModels, getBuiltinProviders } from "@earendil-works/pi-ai/providers/all";
 import type { AiFetchDiagnostic, AiModelDiagnostic, DiagnosticTool, NoticeExclusion, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 
-export const DIAGNOSTIC_TOOLS: readonly DiagnosticTool[] = ["open_site", "read_page", "scroll", "report_notices"];
+export const DIAGNOSTIC_TOOLS: ReadonlyArray<DiagnosticTool> = ["open_site", "read_page", "scroll", "report_notices"];
 export const DIAGNOSTIC_CALL_LIMIT = 12;
-const EXCLUSIONS: readonly NoticeExclusion[] = [
+const EXCLUSIONS: ReadonlyArray<NoticeExclusion> = [
   "invalid_site", "site_not_read", "empty_title", "duplicate", "limit",
   "calendar_time_unverified", "calendar_outside_window",
 ];
 
-function copyCounts<K extends string>(counts: Partial<Record<K, number>>, keys: readonly K[]): Partial<Record<K, number>> {
+function copyCounts<K extends string>(counts: Partial<Record<K, number>>, keys: ReadonlyArray<K>): Partial<Record<K, number>> {
   const out: Partial<Record<K, number>> = {};
   for (const key of keys) {
     const value = counts[key];

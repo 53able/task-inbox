@@ -2,8 +2,10 @@ import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { FetchDiagnostic, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import type { ApiRequest, ApiResponse } from "../http/local-guard.ts";
-import { createBrowserApi, type BrowserApiDeps } from "./api.ts";
-import { AgentRunError, type FetchResult, ModelUnavailableError } from "./errors.ts";
+import { createBrowserApi } from "./api.ts";
+import type { BrowserApiDeps } from "./api.ts";
+import { AgentRunError, ModelUnavailableError } from "./errors.ts";
+import type { FetchResult } from "./errors.ts";
 import { BrowserError } from "./browser.ts";
 import { createNotificationLogger } from "./logger.ts";
 
@@ -20,13 +22,14 @@ const getRunId = (response: ApiResponse) => (response.body as { runId: string })
 const diag = (runId?: string) => req("GET", "/diagnostics", {}, runId === undefined ? {} : { runId });
 
 function capture(deps: BrowserApiDeps) {
-  const lines: string[] = [];
+  const lines: Array<string> = [];
   const api = createBrowserApi({ ...deps, logger: createNotificationLogger({ write: (line) => { lines.push(line); } }) });
   return {
     api, lines,
     events: () => lines.map((line) => {
       expect(line.endsWith("\n")).toBe(true);
-      return JSON.parse(line);
+      const event: unknown = JSON.parse(line);
+      return event;
     }),
   };
 }
@@ -100,7 +103,7 @@ describe("通知の取得 API", () => {
 
   it("取得中に別のサイトで要求されたら 409 で断り、実行中の取得は続ける", async () => {
     let release!: (r: FetchResult) => void;
-    const fetchNotices = vi.fn(async () => RESULT).mockImplementationOnce(() => new Promise<FetchResult>((r) => (release = r)));
+    const fetchNotices = vi.fn(async () => RESULT).mockImplementationOnce(() => new Promise<FetchResult>((r) => { release = r; }));
     const { api, events, lines } = capture({ fetchNotices });
     const first = api(req("POST", "/fetch", {}, { sites: "slack" }));
     await vi.waitFor(() => expect(fetchNotices).toHaveBeenCalledTimes(1));
@@ -116,7 +119,7 @@ describe("通知の取得 API", () => {
 
   it("同時に押されても、読み取りは1回だけ", async () => {
     let release!: (r: FetchResult) => void;
-    const fetchNotices = vi.fn(async () => RESULT).mockImplementationOnce(() => new Promise<FetchResult>((r) => (release = r)));
+    const fetchNotices = vi.fn(async () => RESULT).mockImplementationOnce(() => new Promise<FetchResult>((r) => { release = r; }));
     const { api, events } = capture({ fetchNotices });
     const both = Promise.all([
       api(req("POST", "/fetch", {}, { sites: "slack,calendar" })),
@@ -155,7 +158,7 @@ describe("通知の取得 API", () => {
     [new AgentRunError("timeout"), 504, "timeout"],
     [new Error("bug"), 500, "internal_error"],
   ])("失敗 %s はエラー名と実行IDを返す", async (err, status, error) => {
-    const { api, events, lines } = capture({ fetchNotices: async () => Promise.reject(err) });
+    const { api, events, lines } = capture({ fetchNotices: async () => { throw err; } });
     const response = await api(req("POST", "/fetch"));
     const runId = getRunId(response);
     expect(response).toEqual({ status, body: { error, runId: expect.any(String) } });
@@ -292,7 +295,7 @@ describe("通知の取得 API", () => {
   });
 
   it.each([false, true])("ログの書き込みが失敗しても取得結果と履歴を返す (stderr失敗: %s)", async (stderrFails) => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const sink = vi.fn<(line: string) => void>((line) => { lines.push(line); });
     sink.mockImplementationOnce(() => { throw new Error("private-sink-error"); });
     const stderr = vi.spyOn(fs, "write").mockImplementation(() => {
@@ -322,7 +325,7 @@ describe("通知の取得 API", () => {
     const { api } = capture({ fetchNotices: async () => RESULT });
     const runIds = [];
     for (let i = 0; i <= 20; i++) runIds.push(getRunId(await api(req("POST", "/fetch"))));
-    const { runs } = (await api(diag())).body as { runs: FetchDiagnostic[] };
+    const { runs } = (await api(diag())).body as { runs: Array<FetchDiagnostic> };
     expect(runs.map((r) => r.runId)).toEqual(runIds.slice(1).reverse());
     expect((await api(diag(runIds[0]))).status).toBe(404);
   });
@@ -367,16 +370,16 @@ describe("時間の内訳", () => {
     const response = await api(req("POST", "/fetch", {}, { sites: "slack" }));
     const diagnostic = (await api(diag(getRunId(response)))).body as FetchDiagnostic;
     expect(diagnostic.sites.slack?.toolDurationMs).toEqual({ open_site: 4200, scroll: 800 });
-    expect(events()[0].sites).toEqual({ slack: { outcome: "completed", durationMs: 9000, browserMs: 5000, aiMs: 3500 } });
+    expect(events()[0]).toHaveProperty("sites", { slack: { outcome: "completed", durationMs: 9000, browserMs: 5000, aiMs: 3500 } });
   });
 
   it("AI の時間は、診断から外れた古い呼び出しも含む全体の合計をログに出す", async () => {
     const { api, events } = capture({
       fetchNotices: async (_sites, observe) => {
         observe("slack", {
-          ...completedSite(30000),
+          ...completedSite(30_000),
           ai: {
-            useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 21000,
+            useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 21_000,
             calls: [{ requestedModel: null, targetModel: null, reportedModel: null, confirmedRevision: null, responseCount: 0, lastResponse: null, outcome: "completed", durationMs: 1000 }],
           },
         });
@@ -384,7 +387,7 @@ describe("時間の内訳", () => {
       },
     });
     await api(req("POST", "/fetch", {}, { sites: "slack" }));
-    expect(events()[0].sites.slack.aiMs).toBe(21000);
+    expect(events()[0]).toHaveProperty("sites.slack.aiMs", 21_000);
   });
 });
 
@@ -427,7 +430,7 @@ describe("画面で選んだモデル", () => {
 
   it("取得中に別のモデルで押されたら断り、同じモデルなら実行中の結果を返す", async () => {
     let release!: (r: FetchResult) => void;
-    const fetchNotices = vi.fn(() => new Promise<FetchResult>((r) => (release = r)));
+    const fetchNotices = vi.fn(() => new Promise<FetchResult>((r) => { release = r; }));
     const { api } = capture({ fetchNotices });
     const first = api(req("POST", "/fetch", {}, { sites: "slack", model: "anthropic/claude-haiku-5-5" }));
     expect(await api(req("POST", "/fetch", {}, { sites: "slack" }))).toEqual({ status: 409, body: { error: "busy" } });

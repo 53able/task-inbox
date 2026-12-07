@@ -1,15 +1,19 @@
 // 1回の「通知を取得」: Pi のエージェントにブラウザの道具を渡して読み取らせ、報告を検証して通知にする。
 // モデルと呼び出し方(サブスクリプションの認証込み)は外から渡す。
 
-import { Agent, type StreamFn } from "@earendil-works/pi-agent-core";
+import { Agent } from "@earendil-works/pi-agent-core";
+import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { FetchFailureCode, SiteFetchDiagnostic } from "../../src/browser-fetch-contract.ts";
 import type { ObserveSite } from "./api.ts";
 import { observeAiCalls } from "./ai-observation.ts";
-import { type Browser, BrowserError } from "./browser.ts";
+import { BrowserError } from "./browser.ts";
+import type { Browser } from "./browser.ts";
 import { CALENDAR_WINDOW_MS } from "./calendar-window.ts";
 import { copyAiModel, DIAGNOSTIC_TOOLS } from "./diagnostics.ts";
-import { AgentRunError, type FetchResult } from "./errors.ts";
-import { SITE, SITES, type Site } from "./sites.ts";
+import { AgentRunError } from "./errors.ts";
+import type { FetchResult } from "./errors.ts";
+import { SITE, SITES } from "./sites.ts";
+import type { Site } from "./sites.ts";
 import { createBrowserTools, PROMPT_VERSION, systemPrompt } from "./tools.ts";
 import { reportedToNotices } from "./to-notice.ts";
 
@@ -32,7 +36,7 @@ export interface RunOptions {
   /** 並列サイト間で共有する取得開始時刻。 */
   referenceAt?: number;
   /** 取得するサイト(既定は全部) */
-  sites?: readonly Site[];
+  sites?: ReadonlyArray<Site>;
   /** 全体の制限時間(既定はサイト数から決める) */
   timeoutMs?: number;
   /** 道具を呼べる回数の上限(ページを延々とスクロールさせない。既定はサイト数から決める) */
@@ -98,6 +102,8 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
     }
     // 報告が成立していれば、直後の時間切れでは捨てない
     if (timedOut && !collected.reported) throw new AgentRunError("timeout");
+    // ブラウザの道具が catch した値をそのまま投げ直す(呼び出し側が失敗の種類を見分ける)
+    // oxlint-disable-next-line typescript/only-throw-error
     if (collected.browserError && Object.values(collected.status).every((s) => s === "not_read")) throw collected.browserError;
     if (!collected.reported) {
       if (agent.state.errorMessage) throw new AgentRunError("model_failed");
@@ -116,9 +122,9 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
       },
     });
     return { notices, sites: collected.status };
-  } catch (err) {
-    failure = failureCode(err);
-    throw err;
+  } catch (error) {
+    failure = failureCode(error);
+    throw error;
   } finally {
     const durationMs = Math.round(performance.now() - started);
     for (const site of sites) {

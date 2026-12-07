@@ -17,9 +17,9 @@ export interface FetchAllOptions {
  * - 通知はサイトの順に並べ、同じ id は1件にする
  * - 失敗したサイトは not_read。すべてのサイトが失敗したときだけ、最初のサイトの失敗を投げる
  */
-export async function fetchAllSites(sites: readonly Site[], runSite: RunSite, opts: FetchAllOptions = {}): Promise<FetchResult> {
+export async function fetchAllSites(sites: ReadonlyArray<Site>, runSite: RunSite, opts: FetchAllOptions = {}): Promise<FetchResult> {
   const settled = await Promise.allSettled(sites.map((s) => runSite(s)));
-  if (settled.every((r) => r.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
+  if (settled.every((r) => r.status === "rejected")) throw settled[0].reason;
   const result: FetchResult = { notices: [], sites: {} };
   const seen = new Set<string>();
   settled.forEach((r, i) => {

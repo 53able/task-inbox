@@ -2,7 +2,8 @@
 
 import type { Plugin } from "vite";
 import { apiPlugin } from "../http/api-middleware.ts";
-import { PI_API_PREFIX, createPiUpdateApi, type PiUpdateLogger, type PiUpdateStore } from "./api.ts";
+import { PI_API_PREFIX, createPiUpdateApi } from "./api.ts";
+import type { PiUpdateLogger, PiUpdateStore } from "./api.ts";
 import { createPiCli } from "./pi-cli.ts";
 
 /**

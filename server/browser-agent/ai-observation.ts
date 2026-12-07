@@ -1,6 +1,7 @@
 import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { AiAuthenticationResult, AiCallDiagnostic, AiModelDiagnostic } from "../../src/browser-fetch-contract.ts";
-import { copyAiModel, DIAGNOSTIC_CALL_LIMIT, emptyAiDiagnostic, reportedModelEvidence, type ResponseModelProvider } from "./diagnostics.ts";
+import { copyAiModel, DIAGNOSTIC_CALL_LIMIT, emptyAiDiagnostic, reportedModelEvidence } from "./diagnostics.ts";
+import type { ResponseModelProvider } from "./diagnostics.ts";
 
 type Model = Parameters<StreamFn>[0];
 

@@ -1,6 +1,11 @@
 // タスク文書(プレーンテキスト)のパーサ。エディタ装飾・カレンダー・件数表示の共通の正本。
 
 export type Priority = "high" | "mid" | "low";
+
+const PRIORITIES: ReadonlySet<string> = new Set<Priority>(["high", "mid", "low"]);
+/** 文字列が優先度の印(high・mid・low)か */
+export const isPriority = (value: string | undefined): value is Priority => value !== undefined && PRIORITIES.has(value);
+
 export type Service = "slack" | "linear" | "notion" | "claude" | "link";
 
 export interface LinkRef {
@@ -25,8 +30,8 @@ export interface Task {
   priority: Priority | null;
   due: string | null;
   project: string;
-  summary: string[];
-  links: LinkRef[];
+  summary: Array<string>;
+  links: Array<LinkRef>;
 }
 
 export const TASK_RE = /^- \[( |x|X)\] (.*)$/;
@@ -54,8 +59,8 @@ export function detectService(url: string): Service {
   return "link";
 }
 
-export function findLinks(text: string, offset: number): LinkRef[] {
-  const out: LinkRef[] = [];
+export function findLinks(text: string, offset: number): Array<LinkRef> {
+  const out: Array<LinkRef> = [];
   for (const m of text.matchAll(URL_RE)) {
     // 末尾の句読点はURLに含めない
     const url = m[0].replace(/[.,;:!?、。]+$/, "");
@@ -65,9 +70,9 @@ export function findLinks(text: string, offset: number): LinkRef[] {
   return out;
 }
 
-export function parseTasks(doc: string): Task[] {
+export function parseTasks(doc: string): Array<Task> {
   const lines = doc.split("\n");
-  const tasks: Task[] = [];
+  const tasks: Array<Task> = [];
   let project = "";
   let offset = 0;
   let current: Task | null = null;
@@ -80,13 +85,14 @@ export function parseTasks(doc: string): Task[] {
     const head = TASK_RE.exec(text);
     if (head) {
       const rest = head[2];
-      const priority = (PRIORITY_RE.exec(rest)?.[2] as Priority | undefined) ?? null;
+      const mark = PRIORITY_RE.exec(rest)?.[2];
+      const priority = isPriority(mark) ? mark : null;
       const rawDue = DUE_RE.exec(rest)?.[2] ?? null;
       const due = rawDue && isValidDate(rawDue) ? rawDue : null;
       const title = rest
         .replace(PRIORITY_RE, " ")
         .replace(DUE_RE, " ")
-        .replace(/\s+/g, " ")
+        .replaceAll(/\s+/g, " ")
         .trim();
       current = {
         line: i + 1,
@@ -110,7 +116,7 @@ export function parseTasks(doc: string): Task[] {
       current.lastLine = i + 1;
       const links = findLinks(text, lineFrom);
       current.links.push(...links);
-      const plain = text.replace(URL_RE, "").trim();
+      const plain = text.replaceAll(URL_RE, "").trim();
       if (plain) current.summary.push(plain);
       continue;
     }
@@ -139,11 +145,11 @@ export function isOverdue(task: Task, today: string): boolean {
   return !task.done && task.due !== null && task.due < today;
 }
 
-const RELATIVE_DAYS: Record<string, number> = { 今日: 0, 明日: 1, 明後日: 2 };
+const RELATIVE_DAYS = { 今日: 0, 明日: 1, 明後日: 2 };
 
 /** "@明日" などの相対日付を YYYY-MM-DD に置き換える */
 export function expandRelativeDates(text: string, base: Date = new Date()): string {
-  return text.replace(/(^|\s)@(今日|明日|明後日)(?=\s|$)/g, (_, pre: string, word: string) => {
+  return text.replaceAll(/(^|\s)@(今日|明日|明後日)(?=\s|$)/g, (_, pre: string, word: keyof typeof RELATIVE_DAYS) => {
     const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + RELATIVE_DAYS[word]);
     return `${pre}@${toISODate(d)}`;
   });

@@ -3,9 +3,11 @@
 import type { StreamFn } from "@earendil-works/pi-agent-core";
 import type { Plugin } from "vite";
 import { apiPlugin } from "../http/api-middleware.ts";
-import { type AgentModel, runBrowserAgent } from "./agent.ts";
+import { runBrowserAgent } from "./agent.ts";
+import type { AgentModel } from "./agent.ts";
 import { API_PREFIX, createBrowserApi } from "./api.ts";
-import { createEgoBrowser, type Destinations, spawnEgoBrowser } from "./ego-browser.ts";
+import { createEgoBrowser, spawnEgoBrowser } from "./ego-browser.ts";
+import type { Destinations } from "./ego-browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
 import { ModelUnavailableError } from "./errors.ts";
 import { describeModels, pickModel, PREFERRED_MODELS } from "./models.ts";
@@ -13,7 +15,7 @@ import { describeModels, pickModel, PREFERRED_MODELS } from "./models.ts";
 export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {}): Plugin {
   // Pi の認証(~/.pi/agent/auth.json のサブスクリプション)は、最初に使うときに読み込む。
   // 使えるモデルは呼ぶたびに問い合わせる(起動後に pi で /login し直しても反映する)
-  let runtime: Promise<{ getAvailable: () => Promise<readonly AgentModel[]>; streamFn: StreamFn }> | null = null;
+  let runtime: Promise<{ getAvailable: () => Promise<ReadonlyArray<AgentModel>>; streamFn: StreamFn }> | null = null;
 
   const loadRuntime = () =>
     (runtime ??= (async () => {
@@ -21,17 +23,17 @@ export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {
       const rt = await ModelRuntime.create();
       const streamFn: StreamFn = (m, c, o) => rt.streamSimple(m, c, o);
       return { getAvailable: () => rt.getAvailable(), streamFn };
-    })().catch((err) => {
+    })().catch((error: unknown) => {
       runtime = null; // ログインし直した後に再試行できるように
-      throw err instanceof ModelUnavailableError ? err : new ModelUnavailableError(String(err));
+      throw error instanceof ModelUnavailableError ? error : new ModelUnavailableError(String(error));
     }));
 
   const available = async () => {
     const rt = await loadRuntime();
     try {
       return { rt, models: await rt.getAvailable() };
-    } catch (err) {
-      throw new ModelUnavailableError(String(err));
+    } catch (error) {
+      throw new ModelUnavailableError(String(error));
     }
   };
 

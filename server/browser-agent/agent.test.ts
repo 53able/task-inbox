@@ -4,11 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { FetchDiagnostic, FetchResponse } from "../../src/browser-fetch-contract.ts";
 import { runBrowserAgent } from "./agent.ts";
 import { pickModel } from "./models.ts";
-import { createBrowserApi as createApi, type BrowserApiDeps } from "./api.ts";
+import { createBrowserApi as createApi } from "./api.ts";
+import type { BrowserApiDeps } from "./api.ts";
 import { AgentRunError, ModelUnavailableError } from "./errors.ts";
-import { type Browser, BrowserError, type PageView } from "./browser.ts";
+import { BrowserError } from "./browser.ts";
+import type { Browser, PageView } from "./browser.ts";
 import { fetchAllSites } from "./fetch-all.ts";
-import { createNotificationLogger, type NotificationLogger } from "./logger.ts";
+import { createNotificationLogger } from "./logger.ts";
+import type { NotificationLogger } from "./logger.ts";
 import type { Site } from "./sites.ts";
 import { PROMPT_VERSION } from "./tools.ts";
 
@@ -30,7 +33,7 @@ const pages: Partial<Record<Site, PageView>> = {
 };
 
 function fakeBrowser() {
-  const calls: string[] = [];
+  const calls: Array<string> = [];
   const browser: Browser = {
     open: async (s) => (calls.push(`open:${s}`), pages[s]!),
     read: async () => (calls.push("read"), pages.slack!),
@@ -43,7 +46,7 @@ function fakeBrowser() {
 function faux(steps: Parameters<ReturnType<typeof createFauxCore>["setResponses"]>[0]) {
   const core = createFauxCore({ tokensPerSecond: 0 });
   core.setResponses(steps);
-  const streamFn: StreamFn = (m, c, o) => core.streamSimple(m as never, c, o);
+  const streamFn: StreamFn = (m, c, o) => core.streamSimple(m, c, o);
   return { model: core.getModel(), streamFn, core };
 }
 
@@ -121,7 +124,9 @@ describe("通知を取得する1回分", () => {
     const f = fakeBrowser();
     let aborted = false;
     f.browser.open = (_s, signal) =>
-      new Promise((_r, reject) => signal?.addEventListener("abort", () => ((aborted = true), reject(new BrowserError("browser_aborted")))));
+      new Promise((_r, reject) => {
+        signal?.addEventListener("abort", () => ((aborted = true), reject(new BrowserError("browser_aborted"))));
+      });
     const { model, streamFn } = faux([
       fauxAssistantMessage(fauxToolCall("open_site", { site: "slack" }), { stopReason: "toolUse" }),
       fauxAssistantMessage(fauxToolCall("report_notices", { notices: [] }), { stopReason: "toolUse" }),
@@ -199,7 +204,7 @@ describe("通知を取得する1回分", () => {
 
   it("ブラウザが使えず、AI が報告せずに終わったら、ブラウザの失敗を返す", async () => {
     const f = fakeBrowser();
-    f.browser.open = async () => Promise.reject(new BrowserError("browser_unavailable"));
+    f.browser.open = async () => { throw new BrowserError("browser_unavailable"); };
     const { model, streamFn } = faux([
       fauxAssistantMessage(fauxToolCall("open_site", { site: "slack" }), { stopReason: "toolUse" }),
       fauxAssistantMessage("開けませんでした"),
@@ -234,14 +239,14 @@ describe("通知を取得する1回分", () => {
   it("モデルの呼び出しに失敗したら model_failed", async () => {
     const f = fakeBrowser();
     const { model, streamFn } = faux([fauxAssistantMessage("", { stopReason: "error", errorMessage: "OAuth refresh failed" })]);
-    const err = await runBrowserAgent({ browser: f.browser, model, streamFn }).catch((e) => e);
+    const err = await runBrowserAgent({ browser: f.browser, model, streamFn }).catch((error: unknown) => error);
     expect(err).toBeInstanceOf(AgentRunError);
-    expect(err.code).toBe("model_failed");
+    expect(err).toMatchObject({ code: "model_failed" });
   });
 
   it("どのサイトも開けなかったら、ブラウザの失敗をそのまま返す", async () => {
     const f = fakeBrowser();
-    f.browser.open = async () => Promise.reject(new BrowserError("browser_failed", "ego lite が起動していません"));
+    f.browser.open = async () => { throw new BrowserError("browser_failed", "ego lite が起動していません"); };
     const { model, streamFn } = faux([
       fauxAssistantMessage(fauxToolCall("open_site", { site: "slack" }), { stopReason: "toolUse" }),
       fauxAssistantMessage(fauxToolCall("report_notices", { notices: [] }), { stopReason: "toolUse" }),
@@ -640,7 +645,7 @@ describe("サイト別の診断", () => {
   });
 
   it("全サイトが失敗した場合も各サイトの終了理由を保存し、ログに自由文を出さない", async () => {
-    const lines: string[] = [];
+    const lines: Array<string> = [];
     const logger = createNotificationLogger({ write: (line) => { lines.push(line); } });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {

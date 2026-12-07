@@ -25,7 +25,7 @@ export function appMode(viteMode: string): AppMode {
 export const LEGACY_KEYS = { doc: "task-notify-mock:v1:doc", converted: "task-notify-mock:v1:converted" } as const;
 
 // サンプルの日付は開いた日からの相対なので、日付を伏せて比べる
-const normalize = (doc: string) => doc.replace(/@\d{4}-\d{2}-\d{2}/g, "@D").trim();
+const normalize = (doc: string) => doc.replaceAll(/@\d{4}-\d{2}-\d{2}/g, "@D").trim();
 
 /**
  * v1 の文書を v2 に引き継ぐか。引き継ぐならその文書、引き継がないなら null。
@@ -35,6 +35,11 @@ const normalize = (doc: string) => doc.replace(/@\d{4}-\d{2}-\d{2}/g, "@D").trim
 export function adoptLegacyDoc(legacy: string | null, sample: string): string | null {
   if (legacy == null || legacy.trim() === "") return null;
   return normalize(legacy) === normalize(sample) ? null : legacy;
+}
+
+export interface InitialDoc {
+  doc: string;
+  resetConsumed: boolean;
 }
 
 /**
@@ -49,7 +54,7 @@ export function prepareInitialDoc(
   mode: AppMode,
   params: URLSearchParams,
   sample: () => string,
-): { doc: string; resetConsumed: boolean } {
+): InitialDoc {
   const resetConsumed = mode.demo && params.has("reset");
   if (resetConsumed) {
     // 保存に失敗しても(古い文書が残っていても)初期データから始める
