@@ -23,8 +23,6 @@ export default defineConfig({
     'unicorn/consistent-function-scoping': 'off',
   },
   overrides: [
-    // 共有設定が TypeScript のファイルで有効にし直すため、ここで一時的に無効にする(1件)
-    { files: ['**/*.ts'], rules: { 'typescript/only-throw-error': 'off' } },
     // 見えない文字・端末の制御列を取り除くための正規表現で、制御文字を意図して書いている
     { files: ['server/browser-agent/text.ts', 'server/pi-update/output.ts'], rules: { 'no-control-regex': 'off' } },
     // テストは壊れた入力をわざと作るため、二重アサーションを許す

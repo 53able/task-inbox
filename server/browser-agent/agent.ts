@@ -102,6 +102,8 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
     }
     // 報告が成立していれば、直後の時間切れでは捨てない
     if (timedOut && !collected.reported) throw new AgentRunError("timeout");
+    // ブラウザの道具が catch した値をそのまま投げ直す(呼び出し側が失敗の種類を見分ける)
+    // oxlint-disable-next-line typescript/only-throw-error
     if (collected.browserError && Object.values(collected.status).every((s) => s === "not_read")) throw collected.browserError;
     if (!collected.reported) {
       if (agent.state.errorMessage) throw new AgentRunError("model_failed");
