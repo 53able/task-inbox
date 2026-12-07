@@ -12,7 +12,6 @@ export default defineConfig({
     'curly': ['error', 'multi-line'],
     // null と undefined をまとめて調べる == null だけは許す
     'eqeqeq': ['error', 'always', { null: 'ignore' }],
-    'no-promise-executor-return': 'off', // 23件
     'quality/no-array-filter-map': 'off', // 3件
     'quality/no-conditional-empty-object-spread': 'off', // 14件
     'quality/no-object-parameters': 'off', // 3件

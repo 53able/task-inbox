@@ -19,7 +19,7 @@ const LIST: ModelListResponse = {
   autoModel: "openai-codex/gpt-6-luna",
 };
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+const flush = () => new Promise((r) => { setTimeout(r, 0); });
 
 async function setup(opts: { storage?: ReturnType<typeof memory>; load?: () => Promise<ModelListResponse>; now?: () => number } = {}) {
   document.body.innerHTML = '<select id="m"></select><p id="n"></p>';
@@ -138,7 +138,7 @@ describe("取得に使うモデルの選択", () => {
     const broken = { ...LIST, defaultModel: "anthropic/claude-haiku-5-5", autoModel: null };
     const s = await setup({
       storage: memory({ "task-notify:fetch-model": "openai-codex/gpt-6-luna" }),
-      load: () => (first ? ((first = false), Promise.resolve(broken)) : new Promise((r) => (resolve = r))),
+      load: () => (first ? ((first = false), Promise.resolve(broken)) : new Promise((r) => { resolve = r; })),
     });
     expect(s.picker.problem()).toBeUndefined();
     const pending = s.picker.reload();
@@ -166,7 +166,7 @@ describe("取得に使うモデルの選択", () => {
 
   it("後から届いた古い一覧で新しい一覧を上書きしない", async () => {
     const resolvers: Array<(l: ModelListResponse) => void> = [];
-    const s = await setup({ load: () => new Promise((r) => resolvers.push(r)) });
+    const s = await setup({ load: () => new Promise((r) => { resolvers.push(r); }) });
     const second = s.picker.reload();
     resolvers[1](LIST);
     await second;

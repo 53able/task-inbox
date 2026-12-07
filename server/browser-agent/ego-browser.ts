@@ -287,7 +287,10 @@ export function spawnEgoBrowser(opts: { bin?: string } = {}): EgoRunner {
   const bin = opts.bin ?? "ego-browser";
   return (code, signal) =>
     new Promise((resolve, reject) => {
-      if (signal?.aborted) return reject(new BrowserError("browser_aborted"));
+      if (signal?.aborted) {
+        reject(new BrowserError("browser_aborted"));
+        return;
+      }
       const child = spawn(bin, ["nodejs"], { stdio: ["pipe", "pipe", "pipe"] });
       const onAbort = () => {
         child.kill("SIGKILL");

@@ -14,7 +14,9 @@ describe("サイトを同時に読んでまとめる", () => {
     const release: Record<string, () => void> = {};
     const runSite = (s: Site) => {
       started.push(s);
-      return new Promise<FetchResult>((r) => (release[s] = () => r(ok(s, n(s, `${s}:1`)))));
+      return new Promise<FetchResult>((r) => {
+        release[s] = () => r(ok(s, n(s, `${s}:1`)));
+      });
     };
     const p = fetchAllSites(["slack", "linear", "notion"], runSite);
     // どれも終わっていない時点で、3サイトとも始まっている

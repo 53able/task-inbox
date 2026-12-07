@@ -124,7 +124,9 @@ describe("通知を取得する1回分", () => {
     const f = fakeBrowser();
     let aborted = false;
     f.browser.open = (_s, signal) =>
-      new Promise((_r, reject) => signal?.addEventListener("abort", () => ((aborted = true), reject(new BrowserError("browser_aborted")))));
+      new Promise((_r, reject) => {
+        signal?.addEventListener("abort", () => ((aborted = true), reject(new BrowserError("browser_aborted"))));
+      });
     const { model, streamFn } = faux([
       fauxAssistantMessage(fauxToolCall("open_site", { site: "slack" }), { stopReason: "toolUse" }),
       fauxAssistantMessage(fauxToolCall("report_notices", { notices: [] }), { stopReason: "toolUse" }),

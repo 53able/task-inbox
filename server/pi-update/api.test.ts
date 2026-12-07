@@ -12,7 +12,7 @@ const request = (method: string, path: string, query: Record<string, string> = {
   headers: { host: "localhost:5173", "x-task-notify": "1", ...headers },
 });
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+const flush = () => new Promise((r) => { setTimeout(r, 0); });
 
 /** 終わり方をテストから決められる、にせの pi */
 function setup() {
@@ -21,7 +21,9 @@ function setup() {
   let time = 1000;
   let id = 0;
   const handle = createPiUpdateApi({
-    runUpdate: (target, onOutput) => new Promise((resolve, reject) => calls.push({ target, output: onOutput, finish: resolve, fail: reject })),
+    runUpdate: (target, onOutput) => new Promise((resolve, reject) => {
+      calls.push({ target, output: onOutput, finish: resolve, fail: reject });
+    }),
     logger: { info: (entry) => logs.push({ level: "info", entry }), error: (entry) => logs.push({ level: "error", entry }) },
     now: () => time,
     newId: () => `run-${++id}`,
@@ -155,7 +157,7 @@ describe("Pi の更新の API", () => {
   it("同じ入れ物を渡して作り直した API でも、実行中の更新が見え、2つ目を走らせない(dev サーバーの再読み込み)", async () => {
     const store: PiUpdateStore = { current: null };
     const finishes: Array<(r: PiCommandResult) => void> = [];
-    const make = () => createPiUpdateApi({ store, runUpdate: () => new Promise((r) => finishes.push(r)), newId: () => `run-${finishes.length + 1}` });
+    const make = () => createPiUpdateApi({ store, runUpdate: () => new Promise((r) => { finishes.push(r); }), newId: () => `run-${finishes.length + 1}` });
     const first = make();
     await first(request("POST", "/update", { target: "self" }));
     await flush();

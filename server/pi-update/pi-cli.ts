@@ -95,7 +95,8 @@ export function createPiCli(opts: {
         // dev サーバーを Ctrl+C で止めても、入れ替えの途中の更新を巻き込まない
         child = run(bin, ARGS[target], { stdio: ["ignore", "pipe", "pipe"], env: piEnv(process.env), detached: !windows });
       } catch {
-        return resolve({ kind: "unavailable" });
+        resolve({ kind: "unavailable" });
+        return;
       }
       let settled = false;
       let timedOut = false;

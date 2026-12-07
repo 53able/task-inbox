@@ -56,7 +56,7 @@ describe("AI に見せるページ", () => {
 
 describe("ブラウザ操作の時間", () => {
   it("道具ごとに実行時間を足す(失敗した実行も含む)", async () => {
-    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const wait = (ms: number) => new Promise((r) => { setTimeout(r, ms); });
     let fail = false;
     const browser = {
       open: async () => (await wait(30), page()),

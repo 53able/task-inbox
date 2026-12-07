@@ -46,7 +46,7 @@ describe("ブラウザで取る通知元", () => {
 
   it("取得中に一覧を戻したら、後から届いた結果は渡さない", async () => {
     let resolve!: (r: BrowserFetchResult) => void;
-    const src = createBrowserNotificationSource({ fetch: () => new Promise((r) => (resolve = r)) });
+    const src = createBrowserNotificationSource({ fetch: () => new Promise((r) => { resolve = r; }) });
     const got: Array<string> = [];
     src.subscribe((x) => got.push(x.id));
     const p = src.fetchNow(["slack"]);

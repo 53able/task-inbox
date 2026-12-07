@@ -4,7 +4,7 @@ import { LocalApiError } from "../adapters/local-api";
 import type { PiUpdateRun, PiUpdateStatusResponse, PiUpdateTarget } from "../pi-update-contract";
 import { createPiUpdateControl } from "./pi-update-control";
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
+const flush = () => new Promise((r) => { setTimeout(r, 0); });
 
 const run = (over: Partial<PiUpdateRun> = {}): PiUpdateRun => ({ runId: "run-1", target: "self", state: "running", startedAt: 1000, output: "", ...over });
 
@@ -210,7 +210,7 @@ describe("Pi の更新のボタン", () => {
   it("busy の後に状態を確かめている間は、押しても始めない", async () => {
     let resolveStatus: (r: PiUpdateStatusResponse) => void = () => {};
     const s = await setup({ start: async () => { throw new LocalApiError("busy"); } });
-    s.status.mockImplementation(() => new Promise((r) => (resolveStatus = r)));
+    s.status.mockImplementation(() => new Promise((r) => { resolveStatus = r; }));
     s.buttons.self.click();
     await flush();
     s.buttons.extensions.click();
@@ -227,7 +227,7 @@ describe("Pi の更新のボタン", () => {
   it("開いたときの状態の応答が、始める応答より後に届いても、始めた更新を上書きしない", async () => {
     let resolveStatus: (r: PiUpdateStatusResponse) => void = () => {};
     let resolveStart: (r: PiUpdateStatusResponse) => void = () => {};
-    const s = await setup({ status: () => new Promise((r) => (resolveStatus = r)), start: () => new Promise((r) => (resolveStart = r)) });
+    const s = await setup({ status: () => new Promise((r) => { resolveStatus = r; }), start: () => new Promise((r) => { resolveStart = r; }) });
     s.buttons.self.click();
     await flush();
     // 始める応答を待っている間に、古い状態が届く
@@ -241,7 +241,7 @@ describe("Pi の更新のボタン", () => {
 
   it("開いたときの状態の応答が遅れても、その間に始めた更新を上書きしない", async () => {
     let resolveStatus: (r: PiUpdateStatusResponse) => void = () => {};
-    const s = await setup({ status: () => new Promise((r) => (resolveStatus = r)) });
+    const s = await setup({ status: () => new Promise((r) => { resolveStatus = r; }) });
     // ボタンは API を確かめるまで隠れているが、押された場合も壊れないこと
     s.buttons.self.click();
     await flush();

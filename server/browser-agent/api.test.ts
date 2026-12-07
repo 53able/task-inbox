@@ -102,7 +102,7 @@ describe("通知の取得 API", () => {
 
   it("取得中に別のサイトで要求されたら 409 で断り、実行中の取得は続ける", async () => {
     let release!: (r: FetchResult) => void;
-    const fetchNotices = vi.fn(async () => RESULT).mockImplementationOnce(() => new Promise<FetchResult>((r) => (release = r)));
+    const fetchNotices = vi.fn(async () => RESULT).mockImplementationOnce(() => new Promise<FetchResult>((r) => { release = r; }));
     const { api, events, lines } = capture({ fetchNotices });
     const first = api(req("POST", "/fetch", {}, { sites: "slack" }));
     await vi.waitFor(() => expect(fetchNotices).toHaveBeenCalledTimes(1));
@@ -118,7 +118,7 @@ describe("通知の取得 API", () => {
 
   it("同時に押されても、読み取りは1回だけ", async () => {
     let release!: (r: FetchResult) => void;
-    const fetchNotices = vi.fn(async () => RESULT).mockImplementationOnce(() => new Promise<FetchResult>((r) => (release = r)));
+    const fetchNotices = vi.fn(async () => RESULT).mockImplementationOnce(() => new Promise<FetchResult>((r) => { release = r; }));
     const { api, events } = capture({ fetchNotices });
     const both = Promise.all([
       api(req("POST", "/fetch", {}, { sites: "slack,calendar" })),
@@ -429,7 +429,7 @@ describe("画面で選んだモデル", () => {
 
   it("取得中に別のモデルで押されたら断り、同じモデルなら実行中の結果を返す", async () => {
     let release!: (r: FetchResult) => void;
-    const fetchNotices = vi.fn(() => new Promise<FetchResult>((r) => (release = r)));
+    const fetchNotices = vi.fn(() => new Promise<FetchResult>((r) => { release = r; }));
     const { api } = capture({ fetchNotices });
     const first = api(req("POST", "/fetch", {}, { sites: "slack", model: "anthropic/claude-haiku-5-5" }));
     expect(await api(req("POST", "/fetch", {}, { sites: "slack" }))).toEqual({ status: 409, body: { error: "busy" } });

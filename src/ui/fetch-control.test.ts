@@ -38,7 +38,7 @@ const diagnosis = (runId: string, sites: FetchDiagnostic["sites"]): FetchDiagnos
 describe("「通知を取得」ボタン", () => {
   it("取得中は押せず、終わったら件数と読めなかった理由を出す", async () => {
     let release!: (r: BrowserFetchResult) => void;
-    const s = setup(() => new Promise((r) => (release = r)));
+    const s = setup(() => new Promise((r) => { release = r; }));
     s.button.click();
     expect(s.button.disabled).toBe(true);
     expect(s.status.textContent).toMatch(/取得中/);
@@ -49,7 +49,7 @@ describe("「通知を取得」ボタン", () => {
 
   it("押した時点で選んでいるサイトを取得する。取得中に選択を変えても、その取得は止めず次回に反映する", async () => {
     let release!: (r: BrowserFetchResult) => void;
-    const fetchNow = vi.fn((_sites: Array<Notice["source"]>) => new Promise<BrowserFetchResult>((r) => (release = r)));
+    const fetchNow = vi.fn((_sites: Array<Notice["source"]>) => new Promise<BrowserFetchResult>((r) => { release = r; }));
     const s = setup(fetchNow, ["linear", "notion"]);
     s.button.click();
     expect(fetchNow).toHaveBeenLastCalledWith(["linear", "notion"]);
@@ -96,7 +96,7 @@ describe("「通知を取得」ボタン", () => {
 
   it("取得中に全部外しても、届いた結果は表示する", async () => {
     let release!: (r: BrowserFetchResult) => void;
-    const s = setup(() => new Promise((r) => (release = r)));
+    const s = setup(() => new Promise((r) => { release = r; }));
     s.button.click();
     s.select([]);
     release({ notices: [n("slack")], sites: { slack: "ok" } });
