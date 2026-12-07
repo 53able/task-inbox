@@ -26,7 +26,8 @@ export default defineConfig({
     'typescript/no-unsafe-return': 'off', // 3件
     'typescript/no-unsafe-type-assertion': 'off', // 78件
     'typescript/use-unknown-in-catch-callback-variable': 'off', // 2件
-    'unicorn/consistent-function-scoping': 'off', // 25件
+    // 無効のまま: 補助関数を使う場所(テスト・組み立て関数)の近くに置く書き方を保つ。外へ出すと読む場所が離れる
+    'unicorn/consistent-function-scoping': 'off',
   },
   overrides: [
     // 共有設定が TypeScript のファイルで有効にし直すため、ここで一時的に無効にする(1件)
