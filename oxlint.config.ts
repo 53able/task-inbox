@@ -1,5 +1,5 @@
 // lint の設定。anti-slop の作者が勧める @cloudflare/oxlint-config を使う。
-// 移行の途中: 違反のあるルールを一時的に無効にしている。ルールごとに、直して有効にするか、理由を書いて無効のままにする
+// 無効にする・緩めるルールには、設定の横に理由を書く。1か所だけの例外は、コードの行で理由を書いて外す
 import cloudflare from '@cloudflare/oxlint-config';
 import { defineConfig } from 'oxlint';
 

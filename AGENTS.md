@@ -49,7 +49,8 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi �
 
 - `@cloudflare/oxlint-config` をそのまま使う。anti-slop の作者がこちらを勧めていて、anti-slop の型のルール(`quality/*`)も含まれる。有効なルールはすべて error
 - 型情報を使うルールは `tsrs`(TypeScript 7 の Rust 移植。ベータ版)で動く
-- 移行の途中で、違反のあるルールを `oxlint.config.ts` で一時的に無効にしている。1ルールずつ、違反を直して有効にするか、無効のままにする理由を設定の横に書く(1ルール1コミット)
+- ルールを無効にする・緩めるときは、`oxlint.config.ts` の設定の横に理由を書く。1か所だけの例外は、理由のコメントと `// oxlint-disable-next-line <ルール名>` で行ごとに外す
+- 型情報を使うルール(`typescript/no-unsafe-*` など)は、依存を入れた環境でないと正しく動かない。手元で依存が入らないときは CI の結果で確かめる
 
 ## 変更するときの注意
 
