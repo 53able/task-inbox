@@ -11,7 +11,7 @@ const created = (spaceId = 7) => `${MARK}${JSON.stringify({ spaceId })}\n`;
 
 /** 作業スペースの作成・ページの操作・片付けを、渡した URL の順に返す偽の ego-browser */
 /** 生成したスクリプトが JavaScript として組み立てられるか(ego-browser はトップレベルの await を使えるので async 関数として確かめる) */
-const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (code: string) => unknown;
+const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor as new (code: string) => () => Promise<void>;
 
 function fakeRunner(urls: Array<string>, o: { failOn?: (script: string) => boolean; focus?: (script: string) => boolean; ready?: (script: string) => boolean } = {}) {
   const scripts: Array<string> = [];

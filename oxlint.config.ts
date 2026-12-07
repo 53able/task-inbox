@@ -13,7 +13,6 @@ export default defineConfig({
     // null と undefined をまとめて調べる == null だけは許す
     'eqeqeq': ['error', 'always', { null: 'ignore' }],
     'quality/no-conditional-empty-object-spread': 'off', // 14件
-    'quality/no-unknown-returns': 'off', // 5件
     'quality/no-unsafe-dictionary-type': 'off', // 6件
     // 型情報を使うルール(件数は CI で確認)
     'typescript/no-misused-promises': 'off', // 3件

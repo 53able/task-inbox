@@ -58,13 +58,13 @@ export interface PiChild {
   stdout: PiStream | null;
   stderr: PiStream | null;
   kill(signal?: NodeJS.Signals): boolean;
-  on(event: "error", listener: (err: NodeJS.ErrnoException) => void): unknown;
-  on(event: "exit" | "close", listener: (code: number | null) => void): unknown;
+  on(event: "error", listener: (err: NodeJS.ErrnoException) => void): void;
+  on(event: "exit" | "close", listener: (code: number | null) => void): void;
 }
 
 interface PiStream {
-  setEncoding(encoding: "utf8"): unknown;
-  on(event: "data", listener: (chunk: string) => void): unknown;
+  setEncoding(encoding: "utf8"): void;
+  on(event: "data", listener: (chunk: string) => void): void;
 }
 
 export function createPiCli(opts: {
