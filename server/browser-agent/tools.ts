@@ -109,10 +109,10 @@ export function createBrowserTools(browser: Browser, sites: ReadonlyArray<Site> 
     const started = performance.now();
     try {
       return record(await op());
-    } catch (err) {
-      collected.browserError = err;
-      collected.siteErrors[site] = err;
-      throw err;
+    } catch (error) {
+      collected.browserError = error;
+      collected.siteErrors[site] = error;
+      throw error;
     } finally {
       collected.toolDurationMs[tool] = (collected.toolDurationMs[tool] ?? 0) + Math.round(performance.now() - started);
     }

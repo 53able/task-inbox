@@ -237,7 +237,7 @@ describe("通知を取得する1回分", () => {
   it("モデルの呼び出しに失敗したら model_failed", async () => {
     const f = fakeBrowser();
     const { model, streamFn } = faux([fauxAssistantMessage("", { stopReason: "error", errorMessage: "OAuth refresh failed" })]);
-    const err = await runBrowserAgent({ browser: f.browser, model, streamFn }).catch((e) => e);
+    const err = await runBrowserAgent({ browser: f.browser, model, streamFn }).catch((error) => error);
     expect(err).toBeInstanceOf(AgentRunError);
     expect(err.code).toBe("model_failed");
   });

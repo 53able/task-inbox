@@ -113,12 +113,12 @@ export function createModelPicker(
       if (mine !== seq) return;
       list = { ...next, models: Array.isArray(next.models) ? next.models : [] };
       loadError = null;
-    } catch (err) {
+    } catch (error) {
       if (mine !== seq) return;
       // 一覧を読めないときは前の一覧を捨てる(古い一覧で取得を止めない)。判定はサーバーに任せる
       list = null;
       const what = chosen ? "選んだモデル" : "自動で選ぶモデル";
-      loadError = err instanceof LocalApiError && err.code === "unavailable"
+      loadError = error instanceof LocalApiError && error.code === "unavailable"
         ? `この起動方法ではモデルの一覧を読めません(取得は${what}で行います)`
         : `モデルの一覧を読めませんでした。ターミナルで pi を起動し、/login でログインしてください(取得は${what}で行います)`;
     }

@@ -23,17 +23,17 @@ export function browserAgentPlugin(opts: { model?: string; egoBin?: string } = {
       const rt = await ModelRuntime.create();
       const streamFn: StreamFn = (m, c, o) => rt.streamSimple(m, c, o);
       return { getAvailable: () => rt.getAvailable(), streamFn };
-    })().catch((err) => {
+    })().catch((error) => {
       runtime = null; // ログインし直した後に再試行できるように
-      throw err instanceof ModelUnavailableError ? err : new ModelUnavailableError(String(err));
+      throw error instanceof ModelUnavailableError ? error : new ModelUnavailableError(String(error));
     }));
 
   const available = async () => {
     const rt = await loadRuntime();
     try {
       return { rt, models: await rt.getAvailable() };
-    } catch (err) {
-      throw new ModelUnavailableError(String(err));
+    } catch (error) {
+      throw new ModelUnavailableError(String(error));
     }
   };
 

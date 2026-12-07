@@ -120,9 +120,9 @@ export async function runBrowserAgent(o: RunOptions): Promise<FetchResult> {
       },
     });
     return { notices, sites: collected.status };
-  } catch (err) {
-    failure = failureCode(err);
-    throw err;
+  } catch (error) {
+    failure = failureCode(error);
+    throw error;
   } finally {
     const durationMs = Math.round(performance.now() - started);
     for (const site of sites) {

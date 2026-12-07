@@ -151,9 +151,9 @@ export function createPiUpdateControl(
       run = next;
       render();
       poll();
-    } catch (err) {
+    } catch (error) {
       // 別のタブが先に始めていたら、その更新を追う。状態を確かめ終えるまで starting を保つ(その間に押されても始めない)
-      if (err instanceof LocalApiError && err.code === "busy") {
+      if (error instanceof LocalApiError && error.code === "busy") {
         const other = await opts.api.status().then((r) => r.run, () => null);
         if (isRun(other) && other.state === "running") {
           starting = null;
@@ -164,7 +164,7 @@ export function createPiUpdateControl(
       }
       starting = null;
       render();
-      setStatus(describeStartError(err), true);
+      setStatus(describeStartError(error), true);
     }
   }
 

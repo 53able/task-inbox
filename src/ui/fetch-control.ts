@@ -257,9 +257,9 @@ export function createFetchControl(
     try {
       const result = await opts.fetchNow(sites);
       last = { text: summarize(result), error: false, runId: result.runId, result };
-    } catch (err) {
-      last = err instanceof LocalApiError
-        ? { text: describe(err.code), error: true, runId: err.runId }
+    } catch (error) {
+      last = error instanceof LocalApiError
+        ? { text: describe(error.code), error: true, runId: error.runId }
         : { text: FAILED, error: true };
     } finally {
       running = false;

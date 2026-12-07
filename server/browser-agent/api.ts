@@ -108,11 +108,11 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       if (sites.includes(site)) observations[site] = copySiteDiagnostic(diagnostic);
     };
     let result: FetchResult | undefined;
-    let error: FetchFailureCode | undefined;
+    let fetchError: FetchFailureCode | undefined;
     try {
       result = await deps.fetchNotices(sites, observeSite, model);
-    } catch (err) {
-      error = errorName(err);
+    } catch (error) {
+      fetchError = errorName(error);
     }
     const executionSites: FetchDiagnostic["sites"] = {};
     for (const site of sites) {
@@ -120,13 +120,13 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       executionSites[site] = observations[site] ?? {
         coverage: status === "ok" ? "unknown" : "not_read",
         outcome: status === undefined ? "not_started" : status === "ok" ? "completed" : "failed",
-        failure: status === "login_required" ? status : error,
+        failure: status === "login_required" ? status : fetchError,
         durationMs: 0,
         toolCalls: {},
         reportedCount: null,
         acceptedCount: result?.notices.filter((notice) => notice.source === site).length ?? 0,
         excludedCounts: {},
-        ...(status === undefined && error === "model_unavailable" ? { ai: emptyAiDiagnostic(model ?? deps.configuredModel) } : {}),
+        ...(status === undefined && fetchError === "model_unavailable" ? { ai: emptyAiDiagnostic(model ?? deps.configuredModel) } : {}),
       };
     }
     const count = requestCount();
@@ -138,14 +138,14 @@ export function createBrowserApi(deps: BrowserApiDeps) {
       executedSiteCount: Object.values(executionSites).filter((site) => site.outcome !== "not_started").length,
       durationMs: Math.round(performance.now() - startedAt),
       sites: executionSites,
-      ...(error ? { error } : {}),
+      ...(fetchError ? { error: fetchError } : {}),
     };
     history.set(runId, diagnostic);
     const oldest = history.keys().next();
     if (history.size > DIAGNOSTIC_LIMIT && !oldest.done) history.delete(oldest.value);
     logFetch(logger, diagnostic);
     if (result) return json(200, { ...result, runId } satisfies FetchResponse);
-    const failure = error ?? "internal_error";
+    const failure = fetchError ?? "internal_error";
     return json(STATUS[failure], { error: failure, runId });
   }
 

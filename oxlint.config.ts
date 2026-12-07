@@ -27,7 +27,6 @@ export default defineConfig({
     'typescript/no-unsafe-return': 'off', // 3件
     'typescript/no-unsafe-type-assertion': 'off', // 78件
     'typescript/use-unknown-in-catch-callback-variable': 'off', // 2件
-    'unicorn/catch-error-name': 'off', // 11件
     'unicorn/consistent-function-scoping': 'off', // 25件
   },
   overrides: [

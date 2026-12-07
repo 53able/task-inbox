@@ -222,9 +222,9 @@ export function createEgoBrowser(run: EgoRunner, opts: { mark?: string; destinat
     try {
       const raw = await exec(s, gotoAction(known), signal);
       if (raw.ready !== false && nextUrl(s, raw.url) === known) return raw;
-    } catch (err) {
+    } catch (error) {
       // 中止・ブラウザがない・時間切れは、やり直しても同じになるので覚えた画面を残して投げる
-      if (signal?.aborted || (err instanceof BrowserError && ["browser_aborted", "browser_unavailable", "browser_timeout"].includes(err.code))) throw err;
+      if (signal?.aborted || (error instanceof BrowserError && ["browser_aborted", "browser_unavailable", "browser_timeout"].includes(error.code))) throw error;
     }
     opts.destinations?.delete(s);
     return null;
