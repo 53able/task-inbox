@@ -8,7 +8,8 @@ export default defineConfig({
   env: cloudflare.env,
   ignorePatterns: cloudflare.ignorePatterns,
   rules: {
-    'curly': 'off', // 203件
+    // 1行で書いた if・for は波括弧なしを許す。複数行にわたる本体だけ波括弧を求める
+    'curly': ['error', 'multi-line'],
     'eqeqeq': 'off', // 2件
     'no-console': 'off', // 1件
     'no-control-regex': 'off', // 3件
