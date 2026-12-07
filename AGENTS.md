@@ -6,12 +6,13 @@ AI エージェント(Claude Code・Codex・Cursor など)向けの作業ガイ�
 
 ```sh
 pnpm install
+pnpm lint     # oxlint と anti-slop(.oxlintrc.json)
 pnpm test     # vitest。DOM を使うテストはファイル先頭の `// @vitest-environment happy-dom`
 pnpm build    # src と server/設定ファイルの型チェック(tsconfig.json・tsconfig.node.json)→ vite build
 pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi の更新(/api/pi/*)は dev か preview でだけ動く
 ```
 
-- 完了と言う前に `pnpm test` と `pnpm build` の両方を通す。CI(`.github/workflows/release.yml`)も同じ2つを実行する
+- 完了と言う前に `pnpm lint`・`pnpm test`・`pnpm build` を通す。CI(`.github/workflows/release.yml`)も同じ3つを実行し、main へのマージには CI の成功が要る
 - テストだけでは server 側の型エラーを見落とす。`pnpm build` か `pnpm exec tsc --noEmit -p tsconfig.node.json` まで実行する
 
 ## 構成と依存の向き
@@ -43,6 +44,12 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi �
 - 設定の切り替えはモードレスにする。選んだ時点で保存し、確認・保存ボタンを置かない(`src/ui/site-picker.ts`・`src/ui/model-picker.ts`)
 - 保存した設定が使えなくなっても、黙って別の値に切り替えない。理由を出し、操作を止める
 - localStorage は `src/storage.ts` の `createSafeStorage` で包む(読めない・書けない環境でも例外を投げない)
+
+### lint(anti-slop)
+
+- `tools/oxlint/anti-slop/` は [anti-slop](https://github.com/dmmulroy/anti-slop) の写し。npm パッケージではないので、このリポジトリで持ち、直してよい。取り込み元の版は同じ場所の `UPSTREAM.md` にある
+- 有効なのは、型の根拠を失わせる書き方を止める3つ(二重アサーション・広げてから戻すアサーション・既知の値を広い型へ書き直す注釈)だけ。テストは壊れた入力を作るため、二重アサーションを許す
+- ルールを増やすときは、違反を直してから error で足す。warn は使わない(CI で読まれずに積もる)。`as` に `SAFETY` コメントを求めるルールは、`local-api.ts` の `as T` を検証関数に置き換えてから入れる
 
 ## 変更するときの注意
 

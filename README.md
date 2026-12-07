@@ -10,6 +10,7 @@ CodeMirror 6 を基盤にしたタスク管理画面のモック。左に通知�
 pnpm install
 pnpm dev         # http://localhost:5173(サンプルデータなし)
 pnpm dev:demo    # デモ用: サンプルのタスクと通知を読み込む
+pnpm lint        # lint(oxlint と anti-slop)
 pnpm test        # テスト
 pnpm build
 ```
