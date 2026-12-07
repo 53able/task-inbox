@@ -28,7 +28,7 @@ describe("noticeToTaskBlock", () => {
 });
 
 describe("relativeTimeLabel", () => {
-  const min = 60000;
+  const min = 60_000;
   it.each([
     [0, "たった今"],
     [59_000, "たった今"],

@@ -308,7 +308,7 @@ describe("時間の内訳", () => {
       ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, calls: [call(1000)] },
     }))).toBe("時間の内訳 AI 1.0秒(直近1回)");
     expect(describeTiming(entry({
-      ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 20500, calls: [call(1000)] },
+      ai: { useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 20_500, calls: [call(1000)] },
     }))).toBe("時間の内訳 AI 20.5秒(14回)");
   });
 });

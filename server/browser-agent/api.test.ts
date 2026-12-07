@@ -376,9 +376,9 @@ describe("時間の内訳", () => {
     const { api, events } = capture({
       fetchNotices: async (_sites, observe) => {
         observe("slack", {
-          ...completedSite(30000),
+          ...completedSite(30_000),
           ai: {
-            useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 21000,
+            useCase: "notification_fetch", configuration: { mode: "auto" }, callCount: 14, confirmedRevisionCount: 0, totalDurationMs: 21_000,
             calls: [{ requestedModel: null, targetModel: null, reportedModel: null, confirmedRevision: null, responseCount: 0, lastResponse: null, outcome: "completed", durationMs: 1000 }],
           },
         });
@@ -386,7 +386,7 @@ describe("時間の内訳", () => {
       },
     });
     await api(req("POST", "/fetch", {}, { sites: "slack" }));
-    expect(events()[0].sites.slack.aiMs).toBe(21000);
+    expect(events()[0].sites.slack.aiMs).toBe(21_000);
   });
 });
 

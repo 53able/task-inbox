@@ -32,10 +32,10 @@ function clean(s: unknown, max: number): string {
 
 /** 同じ通知を取り直したときに同じ id になるよう、内容から決める(FNV-1a) */
 function hash(s: string): string {
-  let h = 0x811c9dc5;
+  let h = 0x81_1c_9d_c5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
+    h = Math.imul(h, 0x01_00_01_93);
   }
   return (h >>> 0).toString(36);
 }

@@ -18,7 +18,7 @@ const flush = () => new Promise((r) => setTimeout(r, 0));
 function setup() {
   const calls: Array<{ target: PiUpdateTarget; output: (chunk: string) => void; finish: (result: PiCommandResult) => void; fail: (err: unknown) => void }> = [];
   const logs: Array<{ level: "info" | "error"; entry: PiUpdateLogEntry }> = [];
-  let time = 1_000;
+  let time = 1000;
   let id = 0;
   const handle = createPiUpdateApi({
     runUpdate: (target, onOutput) => new Promise((resolve, reject) => calls.push({ target, output: onOutput, finish: resolve, fail: reject })),
@@ -40,16 +40,16 @@ describe("Pi の更新の API", () => {
   it("始めるとすぐに実行中として返し、pi が終わると成功になる", async () => {
     const s = setup();
     const res = await s.start("self");
-    expect(res).toEqual({ status: 202, body: { run: { runId: "run-1", target: "self", state: "running", startedAt: 1_000, output: "" } } });
+    expect(res).toEqual({ status: 202, body: { run: { runId: "run-1", target: "self", state: "running", startedAt: 1000, output: "" } } });
     await flush();
     expect(s.calls.map((c) => c.target)).toEqual(["self"]);
 
     s.calls[0].output("pi is already up to date (v1.8.0)\n");
     expect((await s.status())?.output).toBe("pi is already up to date (v1.8.0)");
-    s.advance(2_400);
+    s.advance(2400);
     s.calls[0].finish({ kind: "exited", code: 0 });
     await flush();
-    expect(await s.status()).toEqual({ runId: "run-1", target: "self", state: "succeeded", startedAt: 1_000, durationMs: 2_400, output: "pi is already up to date (v1.8.0)" });
+    expect(await s.status()).toEqual({ runId: "run-1", target: "self", state: "succeeded", startedAt: 1000, durationMs: 2400, output: "pi is already up to date (v1.8.0)" });
   });
 
   it("拡張の更新は extensions として pi に渡す", async () => {

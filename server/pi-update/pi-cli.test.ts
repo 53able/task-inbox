@@ -108,11 +108,11 @@ describe("pi コマンドで更新する", () => {
     const f = fakeSpawn();
     const killGroup = vi.fn();
     let settled = false;
-    const result = createPiCli({ spawn: f.spawn, killGroup, timeoutMs: 1_000, windows: false })("self", () => {});
+    const result = createPiCli({ spawn: f.spawn, killGroup, timeoutMs: 1000, windows: false })("self", () => {});
     void result.then(() => (settled = true));
     const { child } = f.spawned[0];
     child.pid = 4321;
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(killGroup).toHaveBeenCalledWith(4321, "SIGTERM");
     // 止まるまでは結果を決めない(次の更新を重ねさせない)
     expect(settled).toBe(false);
@@ -125,9 +125,9 @@ describe("pi コマンドで更新する", () => {
     vi.useFakeTimers();
     const f = fakeSpawn();
     const killGroup = vi.fn();
-    void createPiCli({ spawn: f.spawn, killGroup, timeoutMs: 1_000, killGraceMs: 500, windows: false })("self", () => {});
+    void createPiCli({ spawn: f.spawn, killGroup, timeoutMs: 1000, killGraceMs: 500, windows: false })("self", () => {});
     f.spawned[0].child.pid = 4321;
-    await vi.advanceTimersByTimeAsync(1_500);
+    await vi.advanceTimersByTimeAsync(1500);
     expect(killGroup.mock.calls).toEqual([[4321, "SIGTERM"], [4321, "SIGKILL"]]);
   });
 
@@ -135,9 +135,9 @@ describe("pi コマンドで更新する", () => {
     vi.useFakeTimers();
     const f = fakeSpawn();
     const killGroup = vi.fn();
-    void createPiCli({ spawn: f.spawn, killGroup, timeoutMs: 1_000, windows: true })("self", () => {});
+    void createPiCli({ spawn: f.spawn, killGroup, timeoutMs: 1000, windows: true })("self", () => {});
     f.spawned[0].child.pid = 4321;
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(killGroup).not.toHaveBeenCalled();
     expect(f.spawned[0].child.kill).toHaveBeenCalledWith("SIGTERM");
   });
@@ -170,10 +170,10 @@ describe("pi コマンドで更新する", () => {
   it("時間内に終われば、後から止めない", async () => {
     vi.useFakeTimers();
     const f = fakeSpawn();
-    const result = createPiCli({ spawn: f.spawn, timeoutMs: 1_000 })("self", () => {});
+    const result = createPiCli({ spawn: f.spawn, timeoutMs: 1000 })("self", () => {});
     f.spawned[0].child.emit("close", 0);
     expect(await result).toEqual({ kind: "exited", code: 0 });
-    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect(f.spawned[0].child.kill).not.toHaveBeenCalled();
   });
 });

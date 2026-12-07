@@ -82,7 +82,7 @@ const NOTICES: Array<SampleNotice> = [
 
 /** 起動時点で既にある通知 */
 export function sampleNotices(now: number): Array<Notice> {
-  return NOTICES.map(({ minutesAgo, ...n }) => ({ ...n, receivedAt: now - minutesAgo * 60000 }));
+  return NOTICES.map(({ minutesAgo, ...n }) => ({ ...n, receivedAt: now - minutesAgo * 60_000 }));
 }
 
 /** デモで「届く」通知。届いた時点の時刻を受信時刻にする */

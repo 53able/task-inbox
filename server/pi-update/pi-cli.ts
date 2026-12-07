@@ -44,7 +44,7 @@ const UPDATE_TIMEOUT_MS = 10 * 60_000;
 /** 止める合図(SIGTERM)の後、これだけ待っても終わらなければ強制的に止める */
 const KILL_GRACE_MS = 10_000;
 /** pi が終わった後、孫プロセスが出力を持ったままでも、これだけ待ったら結果を決める */
-const OUTPUT_GRACE_MS = 2_000;
+const OUTPUT_GRACE_MS = 2000;
 
 /** node:child_process の spawn のうち、ここで使う形 */
 export type SpawnPi = (

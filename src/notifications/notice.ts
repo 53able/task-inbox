@@ -30,7 +30,7 @@ export function noticeToTaskBlock(n: Notice): string {
 
 /** 受信時刻を「たった今 / N分前 / N時間前」で表す */
 export function relativeTimeLabel(receivedAt: number, now: number): string {
-  const m = Math.floor((now - receivedAt) / 60000);
+  const m = Math.floor((now - receivedAt) / 60_000);
   if (m <= 0) return "たった今";
   if (m < 60) return `${m}分前`;
   return `${Math.floor(m / 60)}時間前`;

@@ -6,7 +6,7 @@ import { createPiUpdateControl } from "./pi-update-control";
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-const run = (over: Partial<PiUpdateRun> = {}): PiUpdateRun => ({ runId: "run-1", target: "self", state: "running", startedAt: 1_000, output: "", ...over });
+const run = (over: Partial<PiUpdateRun> = {}): PiUpdateRun => ({ runId: "run-1", target: "self", state: "running", startedAt: 1000, output: "", ...over });
 
 async function setup(opts: { status?: () => Promise<PiUpdateStatusResponse>; start?: (target: PiUpdateTarget) => Promise<PiUpdateStatusResponse> } = {}) {
   document.body.innerHTML = `
@@ -122,7 +122,7 @@ describe("Pi の更新のボタン", () => {
     expect(s.disabled()).toEqual(["true", "true"]);
     expect(s.statusEl.textContent).toContain("Pi の拡張を更新しています");
     expect(s.timers).toHaveLength(1);
-    s.status.mockResolvedValue({ run: run({ target: "extensions", state: "succeeded", durationMs: 4_000 }) });
+    s.status.mockResolvedValue({ run: run({ target: "extensions", state: "succeeded", durationMs: 4000 }) });
     await s.tick();
     expect(s.statusEl.textContent).toContain("Pi の拡張の更新が終わりました(4秒)");
   });
@@ -142,7 +142,7 @@ describe("Pi の更新のボタン", () => {
     await s.tick();
     expect(s.statusEl.textContent).toContain("状態を確認できません");
     expect(s.disabled()).toEqual(["true", "true"]);
-    s.status.mockResolvedValue({ run: run({ state: "succeeded", durationMs: 1_000 }) });
+    s.status.mockResolvedValue({ run: run({ state: "succeeded", durationMs: 1000 }) });
     await s.tick();
     expect(s.statusEl.textContent).toContain("Pi 本体の更新が終わりました");
     expect(s.statusEl.classList.contains("is-error")).toBe(false);
@@ -200,7 +200,7 @@ describe("Pi の更新のボタン", () => {
     const s = await setup();
     s.buttons.self.click();
     await flush();
-    s.status.mockResolvedValue({ run: run({ runId: "run-2", target: "extensions", startedAt: 5_000 }) });
+    s.status.mockResolvedValue({ run: run({ runId: "run-2", target: "extensions", startedAt: 5000 }) });
     await s.tick();
     expect(s.statusEl.textContent).toContain("Pi の拡張を更新しています");
     expect(s.statusEl.classList.contains("is-error")).toBe(false);

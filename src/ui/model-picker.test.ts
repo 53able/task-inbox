@@ -113,7 +113,7 @@ describe("取得に使うモデルの選択", () => {
     expect(s.picker.problem()).toBeDefined();
     expect(s.onChange).toHaveBeenCalledTimes(1);
     list = LIST;
-    t = 5_000;
+    t = 5000;
     s.select.dispatchEvent(new Event("focus"));
     await flush();
     expect(s.load).toHaveBeenCalledTimes(1);
