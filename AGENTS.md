@@ -6,7 +6,7 @@ AI エージェント(Claude Code・Codex・Cursor など)向けの作業ガイ�
 
 ```sh
 pnpm install
-pnpm lint     # oxlint と anti-slop(.oxlintrc.json)
+pnpm lint     # oxlint(@cloudflare/oxlint-config。設定は oxlint.config.ts)
 pnpm test     # vitest。DOM を使うテストはファイル先頭の `// @vitest-environment happy-dom`
 pnpm build    # src と server/設定ファイルの型チェック(tsconfig.json・tsconfig.node.json)→ vite build
 pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi の更新(/api/pi/*)は dev か preview でだけ動く
@@ -45,11 +45,11 @@ pnpm dev      # http://localhost:5173。通知の取得(/api/browser/*)と Pi �
 - 保存した設定が使えなくなっても、黙って別の値に切り替えない。理由を出し、操作を止める
 - localStorage は `src/storage.ts` の `createSafeStorage` で包む(読めない・書けない環境でも例外を投げない)
 
-### lint(anti-slop)
+### lint
 
-- `tools/oxlint/anti-slop/` は [anti-slop](https://github.com/dmmulroy/anti-slop) の写し。npm パッケージではないので、このリポジトリで持ち、直してよい。取り込み元の版は同じ場所の `UPSTREAM.md` にある
-- 有効なのは、型の根拠を失わせる書き方を止める3つ(二重アサーション・広げてから戻すアサーション・既知の値を広い型へ書き直す注釈)だけ。テストは壊れた入力を作るため、二重アサーションを許す
-- ルールを増やすときは、違反を直してから error で足す。warn は使わない(CI で読まれずに積もる)。`as` に `SAFETY` コメントを求めるルールは、`local-api.ts` の `as T` を検証関数に置き換えてから入れる
+- `@cloudflare/oxlint-config` をそのまま使う。anti-slop の作者がこちらを勧めていて、anti-slop の型のルール(`quality/*`)も含まれる。有効なルールはすべて error
+- 型情報を使うルールは `tsrs`(TypeScript 7 の Rust 移植。ベータ版)で動く
+- 移行の途中で、違反のあるルールを `oxlint.config.ts` で一時的に無効にしている。1ルールずつ、違反を直して有効にするか、無効のままにする理由を設定の横に書く(1ルール1コミット)
 
 ## 変更するときの注意
 

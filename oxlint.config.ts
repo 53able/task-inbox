@@ -1,0 +1,40 @@
+// lint の設定。anti-slop の作者が勧める @cloudflare/oxlint-config を使う。
+// 移行の途中: 違反のあるルールを一時的に無効にしている。ルールごとに、直して有効にするか、理由を書いて無効のままにする
+import cloudflare from '@cloudflare/oxlint-config';
+import { defineConfig } from 'oxlint';
+
+export default defineConfig({
+  extends: [cloudflare],
+  env: cloudflare.env,
+  ignorePatterns: cloudflare.ignorePatterns,
+  rules: {
+    'curly': 'off', // 203件
+    'eqeqeq': 'off', // 2件
+    'no-console': 'off', // 1件
+    'no-control-regex': 'off', // 3件
+    'no-promise-executor-return': 'off', // 23件
+    'prefer-const': 'off', // 1件
+    'import/consistent-type-specifier-style': 'off', // 61件
+    'quality/no-array-filter-map': 'off', // 3件
+    'quality/no-conditional-empty-object-spread': 'off', // 14件
+    'quality/no-object-parameters': 'off', // 3件
+    'quality/no-unknown-returns': 'off', // 5件
+    'quality/no-unsafe-dictionary-type': 'off', // 6件
+    'typescript/array-type': 'off', // 123件
+    'typescript/no-explicit-any': 'off', // 2件
+    'typescript/no-non-null-assertion': 'off', // 4件
+    'unicorn/catch-error-name': 'off', // 11件
+    'unicorn/consistent-function-scoping': 'off', // 25件
+    'unicorn/no-useless-promise-resolve-reject': 'off', // 12件
+    'unicorn/numeric-separators-style': 'off', // 29件
+    'unicorn/prefer-at': 'off', // 1件
+    'unicorn/prefer-number-properties': 'off', // 4件
+    'unicorn/prefer-set-has': 'off', // 2件
+    'unicorn/prefer-string-raw': 'off', // 5件
+    'unicorn/prefer-string-replace-all': 'off', // 17件
+  },
+  overrides: [
+    // テストは壊れた入力をわざと作るため、二重アサーションを許す
+    { files: ['**/*.test.ts'], rules: { 'quality/no-chained-type-assertions': 'off' } },
+  ],
+});
