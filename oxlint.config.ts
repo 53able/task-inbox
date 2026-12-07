@@ -14,7 +14,6 @@ export default defineConfig({
     'eqeqeq': ['error', 'always', { null: 'ignore' }],
     'no-control-regex': 'off', // 3件
     'no-promise-executor-return': 'off', // 23件
-    'prefer-const': 'off', // 1件
     'import/consistent-type-specifier-style': 'off', // 61件
     'quality/no-array-filter-map': 'off', // 3件
     'quality/no-conditional-empty-object-spread': 'off', // 14件

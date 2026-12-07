@@ -146,6 +146,8 @@ function boot(): void {
   inbox = new NotificationInbox(loadConverted());
   browser = createBrowserNotificationSource(browserApi, (id) => inbox.has(id));
   // 選択を変えたら、ボタンの押せる・押せないを更新する。control は作成時に選択を読むので picker を先に作る
+  // picker のコールバックが control の作成前に呼ばれても落ちないよう、未定義を許す let にする
+  // oxlint-disable-next-line prefer-const
   let fetchControl: ReturnType<typeof createFetchControl> | undefined;
   const sitePicker = createSitePicker($("#site-picker"), { storage, onChange: () => fetchControl?.refresh() });
   // 使うモデル。選んだら次の取得から効く。使えないモデルのままなら取得を止める
