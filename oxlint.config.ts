@@ -10,7 +10,8 @@ export default defineConfig({
   rules: {
     // 1行で書いた if・for は波括弧なしを許す。複数行にわたる本体だけ波括弧を求める
     'curly': ['error', 'multi-line'],
-    'eqeqeq': 'off', // 2件
+    // null と undefined をまとめて調べる == null だけは許す
+    'eqeqeq': ['error', 'always', { null: 'ignore' }],
     'no-console': 'off', // 1件
     'no-control-regex': 'off', // 3件
     'no-promise-executor-return': 'off', // 23件
