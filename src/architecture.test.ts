@@ -168,11 +168,11 @@ describe("依存ルール", () => {
   // サーバー内部の部品: 共通部品(http)は通知の取得(browser-agent)と Pi の更新(pi-update)を知らない。
   // 通知の取得と Pi の更新は別の理由で変わるので、互いを読み込まない(組み立ては vite.config.ts)
   const serverArea = (resolved: string) => resolved.match(/^\.\.\/server\/([^/]+)\//)?.[1] ?? null;
-  const OTHER_AREAS: Record<string, string[]> = { http: ["browser-agent", "pi-update"], "browser-agent": ["pi-update"], "pi-update": ["browser-agent"] };
+  const OTHER_AREAS = new Map([["http", ["browser-agent", "pi-update"]], ["browser-agent", ["pi-update"]], ["pi-update", ["browser-agent"]]]);
 
   it.each(server)("%s はサーバー内で読み込んではいけない部品を読み込まない", (path, text) => {
     const own = serverArea(resolve(path, "./x") ?? "");
-    const banned = OTHER_AREAS[own ?? ""] ?? [];
+    const banned = OTHER_AREAS.get(own ?? "") ?? [];
     const bad = specifiersOf(stripComments(text)).filter((spec) => banned.includes(serverArea(resolve(path, spec) ?? "") ?? ""));
     expect(bad).toEqual([]);
   });
@@ -180,8 +180,8 @@ describe("依存ルール", () => {
   it("サーバー内の部品の検査は、共通部品から通知の取得への読み込みを違反として拾う(反証)", () => {
     const from = "../server/http/api-middleware.ts";
     expect(serverArea(resolve(from, "../browser-agent/api.ts") ?? "")).toBe("browser-agent");
-    expect(OTHER_AREAS[serverArea(resolve(from, "./x") ?? "") ?? ""]).toContain("browser-agent");
-    expect(OTHER_AREAS[serverArea(resolve("../server/pi-update/api.ts", "./x") ?? "") ?? ""]).toContain(serverArea(resolve("../server/pi-update/api.ts", "../browser-agent/logger.ts") ?? ""));
+    expect(OTHER_AREAS.get(serverArea(resolve(from, "./x") ?? "") ?? "")).toContain("browser-agent");
+    expect(OTHER_AREAS.get(serverArea(resolve("../server/pi-update/api.ts", "./x") ?? "") ?? "")).toContain(serverArea(resolve("../server/pi-update/api.ts", "../browser-agent/logger.ts") ?? ""));
   });
 
   // AI に渡す道具は読むことしかできない: ブラウザの口に、クリック・入力・任意の URL・スクリプト実行を足さない

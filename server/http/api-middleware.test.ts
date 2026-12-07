@@ -4,6 +4,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { ApiRequest } from "./local-guard.ts";
 import { createApiMiddleware } from "./api-middleware.ts";
 
+/** 応答として書き込まれた内容 */
+interface Captured {
+  status?: number;
+  headers: Record<string, string>;
+  body?: string;
+  next?: boolean;
+}
+
 function call(opts: { method: string; url: string; headers?: Record<string, string>; body?: string; remote?: string }) {
   const seen: ApiRequest[] = [];
   const mw = createApiMiddleware({
@@ -17,7 +25,7 @@ function call(opts: { method: string; url: string; headers?: Record<string, stri
     headers: { host: "localhost:5173", "x-task-notify": "1", ...opts.headers },
     socket: { remoteAddress: opts.remote ?? "127.0.0.1" },
   }) as unknown as IncomingMessage;
-  const out: { status?: number; headers: Record<string, string>; body?: string; next?: boolean } = { headers: {} };
+  const out: Captured = { headers: {} };
   const res = {
     set statusCode(v: number) { out.status = v; },
     setHeader: (k: string, v: string) => void (out.headers[k.toLowerCase()] = v),
@@ -51,7 +59,7 @@ describe("API ミドルウェア", () => {
 
   it("API が投げたら 500 internal_error", async () => {
     const mw = createApiMiddleware({ prefix: "/api/x", handle: async () => Promise.reject(new Error("bug")) });
-    const out: { status?: number; body?: string } = {};
+    const out: Partial<Captured> = {};
     const req = Object.assign(Readable.from([]), { method: "GET", url: "/api/x/s", headers: { host: "localhost:5173" }, socket: { remoteAddress: "127.0.0.1" } }) as unknown as IncomingMessage;
     const res = { set statusCode(v: number) { out.status = v; }, setHeader: () => {}, end: (b?: string) => void (out.body = b) } as unknown as ServerResponse;
     await mw(req, res, () => {});

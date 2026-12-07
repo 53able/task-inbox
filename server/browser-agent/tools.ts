@@ -66,7 +66,12 @@ export function describeView(v: PageView): string {
 const text = (t: string, details: object = {}): AgentToolResult<object> => ({ content: [{ type: "text", text: t }], details });
 
 /** 道具を作る。sites は取得するサイト(AI はこの中しか開けず、報告もこの中だけ) */
-export function createBrowserTools(browser: Browser, sites: readonly Site[] = SITES): { tools: AgentTool<any>[]; collected: Collected } {
+export interface BrowserTools {
+  tools: AgentTool<any>[];
+  collected: Collected;
+}
+
+export function createBrowserTools(browser: Browser, sites: readonly Site[] = SITES): BrowserTools {
   const SiteSchema = Type.Union(sites.map((s) => Type.Literal(s)));
   const calendarFields: TProperties = sites.includes("calendar") ? {
     calendarStart: Type.Optional(Type.String({ description: "カレンダーで確認できた開始日時。UTCオフセット付き ISO 8601。判断できなければ省く。" })),

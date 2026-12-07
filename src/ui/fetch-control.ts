@@ -185,6 +185,14 @@ function diagnosticView(diagnostic: FetchDiagnostic, result?: BrowserFetchResult
   );
 }
 
+/** 最後の取得の結果・失敗 */
+interface LastAttempt {
+  text: string;
+  error: boolean;
+  runId?: string;
+  result?: BrowserFetchResult;
+}
+
 /**
  * 「通知を取得」。押した時点で選んでいるサイト(sites)を読む。
  * 1つも選んでいなければ押せなくし、理由を横に残す。選択を変えたら refresh() を呼ぶ
@@ -203,7 +211,7 @@ export function createFetchControl(
 ) {
   let running = false;
   // 最後の取得の結果・失敗。選択を変えても消さない
-  let last: { text: string; error: boolean; runId?: string; result?: BrowserFetchResult } = { text: "", error: false };
+  let last: LastAttempt = { text: "", error: false };
   const show = (text: string, error = false) => {
     root.status.textContent = text;
     root.status.classList.toggle("is-error", error);

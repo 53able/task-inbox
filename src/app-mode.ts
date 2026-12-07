@@ -37,6 +37,11 @@ export function adoptLegacyDoc(legacy: string | null, sample: string): string | 
   return normalize(legacy) === normalize(sample) ? null : legacy;
 }
 
+export interface InitialDoc {
+  doc: string;
+  resetConsumed: boolean;
+}
+
 /**
  * 起動時のタスク文書を決める。必要なら保存も書き換える(URL の書き換えは呼び出し側)。
  * - デモ起動で ?reset 付きなら初期データから始める(デモ録画・確認用)。通常起動では無視する(データを消さない)
@@ -49,7 +54,7 @@ export function prepareInitialDoc(
   mode: AppMode,
   params: URLSearchParams,
   sample: () => string,
-): { doc: string; resetConsumed: boolean } {
+): InitialDoc {
   const resetConsumed = mode.demo && params.has("reset");
   if (resetConsumed) {
     // 保存に失敗しても(古い文書が残っていても)初期データから始める
